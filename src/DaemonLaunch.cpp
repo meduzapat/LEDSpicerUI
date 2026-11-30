@@ -29,22 +29,22 @@ using namespace LEDSpicerUI::Constants;
 DaemonLaunch::Paths DaemonLaunch::detect(const string& binary) {
 
 	if (const auto argv {systemdArgv()}; not argv.empty() and isBinary(argv.front(), binary))
-		return parseArgs(argv, Source::Systemd);
+		return parseArgs(argv);
 
 	// Our own test daemon runs from the sandbox; it says nothing about the system.
 	const string sandboxConfig {Glib::build_filename(Glib::get_tmp_dir(), TEST_SANDBOX_DIR, CONFIG_FILE)};
 	for (const auto& argv : runningArgv()) {
 		if (not isBinary(argv.front(), binary))
 			continue;
-		const auto paths {parseArgs(argv, Source::Running)};
+		const auto paths {parseArgs(argv)};
 		if (paths.configPath != sandboxConfig)
 			return paths;
 	}
 	return {};
 }
 
-DaemonLaunch::Paths DaemonLaunch::parseArgs(const StringVector& argv, Source source) {
-	Paths paths {source, {}, {}};
+DaemonLaunch::Paths DaemonLaunch::parseArgs(const StringVector& argv) {
+	Paths paths;
 	for (size_t i {1}; i + 1 < argv.size(); ++i) {
 		const string& option {argv[i]};
 		if (option == "-c" or option == "--config")

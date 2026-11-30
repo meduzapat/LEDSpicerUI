@@ -24,42 +24,39 @@
 #include "DaemonLaunch.hpp"
 
 using namespace LEDSpicerUI;
-using Source = DaemonLaunch::Source;
 
 TEST(DaemonLaunchTest, ParseArgsShortAndLong) {
-	auto p {DaemonLaunch::parseArgs({"ledspicerd", "-c", "/a.conf", "-J", "/projects"}, Source::Systemd)};
-	EXPECT_EQ(Source::Systemd, p.source);
+	auto p {DaemonLaunch::parseArgs({"ledspicerd", "-c", "/a.conf", "-J", "/projects"})};
 	EXPECT_EQ("/a.conf", p.configPath);
 	EXPECT_EQ("/projects", p.projectsDir);
 
-	p = DaemonLaunch::parseArgs({"ledspicerd", "--config", "/b.conf", "--projects-dir", "/other"}, Source::Running);
-	EXPECT_EQ(Source::Running, p.source);
+	p = DaemonLaunch::parseArgs({"ledspicerd", "--config", "/b.conf", "--projects-dir", "/other"});
 	EXPECT_EQ("/b.conf", p.configPath);
 	EXPECT_EQ("/other", p.projectsDir);
 }
 
 TEST(DaemonLaunchTest, ParseArgsNone) {
-	const auto p {DaemonLaunch::parseArgs({"ledspicerd", "-f"}, Source::Systemd)};
+	const auto p {DaemonLaunch::parseArgs({"ledspicerd", "-f"})};
 	EXPECT_TRUE(p.configPath.empty());
 	EXPECT_TRUE(p.projectsDir.empty());
 }
 
 TEST(DaemonLaunchTest, ParseArgsLastWins) {
-	const auto p {DaemonLaunch::parseArgs({"ledspicerd", "-c", "/a.conf", "--config", "/b.conf"}, Source::Running)};
+	const auto p {DaemonLaunch::parseArgs({"ledspicerd", "-c", "/a.conf", "--config", "/b.conf"})};
 	EXPECT_EQ("/b.conf", p.configPath);
 }
 
 TEST(DaemonLaunchTest, ParseArgsValuesAreNotOptions) {
 	// -j and -p consume "-c" as their value, so only the second -c counts.
-	const auto p {DaemonLaunch::parseArgs({"ledspicerd", "-j", "-c", "-p", "-J", "-c", "/a.conf"}, Source::Running)};
+	const auto p {DaemonLaunch::parseArgs({"ledspicerd", "-j", "-c", "-p", "-J", "-c", "/a.conf"})};
 	EXPECT_EQ("/a.conf", p.configPath);
 	EXPECT_TRUE(p.projectsDir.empty());
 	// An option's value may look like an option.
-	EXPECT_EQ("-J", DaemonLaunch::parseArgs({"ledspicerd", "-c", "-J"}, Source::Running).configPath);
+	EXPECT_EQ("-J", DaemonLaunch::parseArgs({"ledspicerd", "-c", "-J"}).configPath);
 }
 
 TEST(DaemonLaunchTest, ParseArgsMissingValue) {
-	EXPECT_TRUE(DaemonLaunch::parseArgs({"ledspicerd", "-c"}, Source::Running).configPath.empty());
+	EXPECT_TRUE(DaemonLaunch::parseArgs({"ledspicerd", "-c"}).configPath.empty());
 }
 
 TEST(DaemonLaunchTest, ParseExecStart) {

@@ -37,12 +37,8 @@ class DaemonLaunch final {
 
 public:
 
-	/// Where the launch paths came from.
-	enum class Source : uint8_t { Default, Systemd, Running };
-
 	/// Command line paths; empty when not passed.
 	struct Paths {
-		Source source = Source::Default;
 		string
 			configPath,
 			projectsDir;
@@ -53,7 +49,7 @@ public:
 	/**
 	 * Detects how binary is launched.
 	 * @param binary selected daemon binary.
-	 * @return Source::Default with empty paths when neither the unit nor a running daemon uses binary.
+	 * @return empty paths when neither the unit nor a running daemon uses binary.
 	 */
 	static Paths detect(const string& binary);
 
@@ -61,9 +57,8 @@ public:
 	 * Reads -c/--config and -J/--projects-dir like the daemon does: an option
 	 * consumes the next argument and the last occurrence wins.
 	 * @param argv full command line, argv[0] included.
-	 * @param source
 	 */
-	static Paths parseArgs(const StringVector& argv, Source source);
+	static Paths parseArgs(const StringVector& argv);
 
 	/**
 	 * Extracts the first argv[]= list from `systemctl show -p ExecStart --value` output.
