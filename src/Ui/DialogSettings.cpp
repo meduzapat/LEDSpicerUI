@@ -21,6 +21,7 @@
  */
 
 #include "DialogSettings.hpp"
+#include "DaemonLaunch.hpp"
 
 using namespace LEDSpicerUI::Ui;
 using LEDSpicerUI::Config::Settings;
@@ -443,6 +444,13 @@ void DialogSettings::processBinary() {
 			setConfigPath(val);
 		}
 	}
+
+	// -h reports compiled defaults; the launcher's -c and -J are what the daemon really uses.
+	const auto launch {DaemonLaunch::detect(binary)};
+	if (not launch.configPath.empty())
+		setConfigPath(launch.configPath);
+	if (not launch.projectsDir.empty())
+		Settings::get().setDetectedProjectsDir(launch.projectsDir);
 }
 
 void DialogSettings::setConfigPath(const string& configPath) {
