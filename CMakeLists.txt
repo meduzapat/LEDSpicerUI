@@ -173,6 +173,7 @@ add_executable(ledspicerui
 	src/Ui/DialogImport.cpp
 	src/Ui/ThemeManager.cpp
 	src/Ui/StatusBar.cpp
+	src/DaemonLaunch.cpp
 	src/DaemonHandler.cpp
 	src/DaemonSandbox.cpp
 	src/Ui/MainWindow.cpp

@@ -105,6 +105,12 @@ add_test_executable(DefaultsTest
 	""
 )
 
+add_test_executable(DaemonLaunchTest
+	"DaemonLaunchTest.cpp"
+	"${COMMON_SRCS};${CMAKE_SOURCE_DIR}/src/DaemonLaunch.cpp"
+	""
+)
+
 add_test_executable(ValuesTest
 	"ValuesTest.cpp"
 	"${COMMON_SRCS};"
