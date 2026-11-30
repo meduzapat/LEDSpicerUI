@@ -51,6 +51,7 @@ public:
 		PATH_DATA            {"dataDir"},
 		PATH_THEME           {"themePath"},
 		PATH_PROJECT         {"projectsDir"},
+		PATH_CONFIG          {"configPath"},
 		DEFAULT_PROJECT      {"defaultProject"},
 		INTERACTIVE_MODE     {"interactiveMode"},
 		THEME_NAME           {"themeName"},
@@ -93,8 +94,18 @@ public:
 
 	const string& getBinaryPath()     const noexcept { return getValue(PATH_BINARY);     }
 	const string& getDataDir()        const noexcept { return getValue(PATH_DATA);       }
-	const string& getProjectsDir()    const noexcept { return getValue(PATH_PROJECT);    }
 	const string& getDefaultProject() const noexcept { return getValue(DEFAULT_PROJECT); }
+
+	/**
+	 * @return the user override, or the detected projects dir when none is set.
+	 */
+	const string& getProjectsDir() const noexcept;
+
+	/**
+	 * @return the user override, or the detected config path when none is set;
+	 * empty without a binary.
+	 */
+	const string& getConfigPath() const noexcept;
 
 	/**
 	 * User-configurable themes directory. Falls back to the in-config-dir default when unset.
@@ -104,7 +115,8 @@ public:
 	void setBinaryPath(const string& path)     noexcept;
 	void setDataDir(const string& dir)         noexcept;
 	void setThemePath(const string& dir)       noexcept;
-	void setProjectsDir(const string& dir)     noexcept;
+	void setProjectsDir(const string& dir)     noexcept; // User override; empty = detected.
+	void setConfigPath(const string& path)     noexcept; // User override; empty = detected.
 	void setDefaultProject(const string& name) noexcept;
 
 	bool isInteractiveMode()        const noexcept { return is(INTERACTIVE_MODE);     }
@@ -185,14 +197,14 @@ public:
 	bool isConfigDirty()      const noexcept { return configDirty;  }
 	void setConfigDirty(bool value) noexcept { configDirty = value; }
 
-	const string&       getConfigPath()     const noexcept { return configPath;     }
 	const string&       getCurrentProject() const noexcept { return currentProject; }
 	const StringVector& getColorFiles()     const noexcept { return colorFiles;     }
 	bool getHasGameData() const noexcept { return hasGameData; }
 	bool getHasColors()   const noexcept { return hasColors;   }
 	bool getHasControls() const noexcept { return hasControls; }
 
-	void setConfigPath(const string& path)     noexcept;
+	void setDetectedConfigPath(const string& path) noexcept { detectedConfigPath = path; }
+	void setDetectedProjectsDir(const string& dir) noexcept; // Also drops a stored override equal to dir.
 	void setCurrentProject(const string& name) noexcept; // Also writes DEFAULT_PROJECT and resolves ConfigSource.
 	void setColorFiles(StringVector files)     noexcept; // Also calls colorFilesChanged if set.
 
@@ -241,9 +253,12 @@ protected:
 	/// True when the staged config needs a refresh to match edited data.
 	bool configDirty = false;
 
+	/// Paths the daemon uses, as detected from its binary and launcher.
 	string
-		configPath,
-		currentProject;
+		detectedConfigPath,
+		detectedProjectsDir;
+
+	string currentProject;
 
 	StringVector colorFiles;
 	std::function<void()> colorFilesChanged;

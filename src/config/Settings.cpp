@@ -32,6 +32,7 @@ const StringUMap Settings::DEFAULTS = {
 	{"dataDir",             ""},
 	{"themePath",           ""},
 	{"projectsDir",         ""},
+	{"configPath",          ""},
 	{"defaultProject",      ""},
 	{"interactiveMode",     HUMAN_TRUE},
 	{"themeName",           ""},
@@ -67,8 +68,32 @@ void Settings::setThemePath(const string& dir) noexcept {
 	setValue(PATH_THEME, dir);
 }
 
+const string& Settings::getProjectsDir() const noexcept {
+	const string& dir {getValue(PATH_PROJECT)};
+	return dir.empty() ? detectedProjectsDir : dir;
+}
+
+const string& Settings::getConfigPath() const noexcept {
+	// Without a daemon there is no system config; an override would outlive the binary.
+	if (not hasBinary())
+		return emptyString;
+	const string& path {getValue(PATH_CONFIG)};
+	return path.empty() ? detectedConfigPath : path;
+}
+
 void Settings::setProjectsDir(const string& dir) noexcept {
 	setValue(PATH_PROJECT, dir);
+}
+
+void Settings::setConfigPath(const string& path) noexcept {
+	setValue(PATH_CONFIG, path);
+}
+
+void Settings::setDetectedProjectsDir(const string& dir) noexcept {
+	detectedProjectsDir = dir;
+	// Earlier versions stored the detected dir; matching it is no override.
+	if (getValue(PATH_PROJECT) == dir)
+		setValue(PATH_PROJECT, emptyString);
 }
 
 void Settings::setDefaultProject(const string& name) noexcept {
@@ -110,10 +135,6 @@ void Settings::setLayoutTestTimeout(double seconds) noexcept {
 	setValue(LAYOUT_TEST_TIMEOUT, ss.str());
 }
 
-void Settings::setConfigPath(const string& path) noexcept {
-	configPath = path;
-}
-
 void Settings::setCurrentProject(const string& name) noexcept {
 	currentProject = name;
 	setValue(DEFAULT_PROJECT, name);
@@ -132,7 +153,7 @@ void Settings::setDataDirStatus(bool gameData, bool colors, bool controls) noexc
 }
 
 string Settings::getProjectDir(const string& name) const noexcept {
-	const string& proj = getValue(PATH_PROJECT);
+	const string& proj = getProjectsDir();
 	if (proj.empty() or name.empty())
 		return {};
 	return proj + name + "/";
@@ -141,7 +162,7 @@ string Settings::getProjectDir(const string& name) const noexcept {
 string Settings::getActiveConfigPath() const noexcept {
 	if (configSource == ConfigSource::Project)
 		return getProjectDir() + CONFIG_FILE;
-	return configPath;
+	return getConfigPath();
 }
 
 void Settings::resolveConfigSource() noexcept {
@@ -160,13 +181,14 @@ void Settings::resolveConfigSource() noexcept {
 }
 
 bool Settings::isSystemConfigAvailable() const noexcept {
+	const string& configPath {getConfigPath()};
 	return Glib::file_test(configPath, Glib::FILE_TEST_EXISTS) or isPathWritable(configPath);
 }
 
 bool Settings::isRootConfigWritable() const noexcept {
 	if (configSource == ConfigSource::Project)
 		return isProjectDirWritable();
-	return isPathWritable(configPath);
+	return isPathWritable(getConfigPath());
 }
 
 bool Settings::isProjectDirWritable() const noexcept {

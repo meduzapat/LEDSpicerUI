@@ -391,7 +391,7 @@ void DialogSettings::updateBinaryStatusLabel(const string& version) {
 	const bool detected = not version.empty();
 	if (not detected) {
 		Settings::get().setBinaryPath("");
-		Settings::get().setConfigPath("");
+		Settings::get().setDetectedConfigPath("");
 		labelBinaryStatus->set_text("Status: ❌ Not detected");
 		labelBinaryPath->set_text("N/A");
 		labelConfigPath->set_text("Will be saved inside the project directory");
@@ -434,7 +434,7 @@ void DialogSettings::processBinary() {
 
 		val = Defaults::extractAfter(line, "Projects dir:");
 		if (not val.empty()) {
-			Settings::get().setProjectsDir(val);
+			Settings::get().setDetectedProjectsDir(val);
 			continue;
 		}
 
@@ -447,7 +447,7 @@ void DialogSettings::processBinary() {
 
 void DialogSettings::setConfigPath(const string& configPath) {
 
-	Settings::get().setConfigPath(configPath);
+	Settings::get().setDetectedConfigPath(configPath);
 	if (configPath.empty()) {
 		labelConfigPath->set_text("N/A");
 		return;
