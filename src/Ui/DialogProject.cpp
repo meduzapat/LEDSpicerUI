@@ -32,6 +32,7 @@ DialogProject::DialogProject(BaseObjectType* obj, Glib::RefPtr<Gtk::Builder> con
 	// Get widgets
 	builder->get_widget("LabelProjectsPath",        labelProjectsPath);
 	builder->get_widget("FileProjectsDirSelect",    fileProjectsDirSelect);
+	builder->get_widget("SwitchProjectsAuto",       switchProjectsAuto);
 	builder->get_widget("ComboSelectProject",       comboSelectProject);
 	builder->get_widget("InputNewProjectName",      inputNewProjectName);
 	builder->get_widget("ToggleNewProjectPortable", toggleNewProjectPortable);
@@ -51,6 +52,13 @@ DialogProject::DialogProject(BaseObjectType* obj, Glib::RefPtr<Gtk::Builder> con
 
 	fileProjectsDirSelect->signal_file_set().connect([this]() {
 		setProjectsDir(fileProjectsDirSelect->get_filename(), false);
+	});
+
+	Defaults::linkSwitchToWidget(switchProjectsAuto, fileProjectsDirSelect, true);
+	// Auto drops the override; manual starts from the current dir.
+	switchProjectsAuto->property_active().signal_changed().connect([this]() {
+		if (syncing) return;
+		setProjectsDir(switchProjectsAuto->get_active() ? "" : Settings::get().getProjectsDir(), true);
 	});
 
 	// Select project button
@@ -78,7 +86,8 @@ DialogProject::DialogProject(BaseObjectType* obj, Glib::RefPtr<Gtk::Builder> con
 
 	// Dialog show
 	signal_show().connect([this]() {
-		const string& pd {Settings::get().getProjectsDir()};
+		const auto& s {Settings::get()};
+		const string& pd {s.getProjectsDir()};
 		comboSelectProject->set_active_id(projectName);
 		inputNewProjectName->set_text("");
 		if (not pd.empty()) fileProjectsDirSelect->set_filename(pd);
@@ -88,16 +97,21 @@ DialogProject::DialogProject(BaseObjectType* obj, Glib::RefPtr<Gtk::Builder> con
 		 * Dirtiness cannot change while this modal dialog is open,
 		 * so evaluating here is enough.
 		 */
-		const bool pathsFrozen {not Settings::get().getCurrentProject().empty() and Defaults::isDirty()};
-		fileProjectsDirSelect->set_sensitive(not pathsFrozen);
+		const bool pathsFrozen {not s.getCurrentProject().empty() and Defaults::isDirty()};
+		// Without a daemon there is nothing to detect: the folder is always chosen.
+		syncing = true;
+		switchProjectsAuto->set_active(s.hasBinary() and s.isProjectsDirAuto());
+		syncing = false;
+		switchProjectsAuto->set_sensitive(s.hasBinary() and not pathsFrozen);
+		fileProjectsDirSelect->set_sensitive(not pathsFrozen and not switchProjectsAuto->get_active());
 		fileProjectsDirSelect->get_parent()->set_tooltip_text(
 			pathsFrozen ? "Save or discard the project changes to change the projects folder." : ""
 		);
-		labelProjectsPath->set_text(pd.empty() ? "N/A" : pd);
+		updateProjectsPathLabel();
 		boxNewProjectName->set_visible(projectName.empty());
 		// The portable choice only exists when the system config is an option too.
 		toggleNewProjectPortable->set_active(false);
-		toggleNewProjectPortable->set_visible(Settings::get().isSystemConfigAvailable());
+		toggleNewProjectPortable->set_visible(s.isSystemConfigAvailable());
 		btnApply->set_sensitive(false);
 		if (not pd.empty()) {
 			scanProjects();
@@ -151,18 +165,20 @@ void DialogProject::scanProjects() {
 }
 
 void DialogProject::setProjectsDir(const string& projectsDir, bool setFileProjectsDirSelector) {
-	if (projectsDir.empty()) {
-		Settings::get().setProjectsDir("");
-		labelProjectsPath->set_text("N/A");
-	}
-	else {
-		const string normalized {projectsDir + (projectsDir.back() != '/' ? "/" : "")};
-		Settings::get().setProjectsDir(normalized);
-		labelProjectsPath->set_text(normalized);
-		scanProjects();
-	}
-	if (setFileProjectsDirSelector) fileProjectsDirSelect->set_filename(Settings::get().getProjectsDir());
+	// Empty clears the override: the detected dir applies.
+	Settings::get().setProjectsDir(
+		projectsDir.empty() or projectsDir.back() == '/' ? projectsDir : projectsDir + "/"
+	);
+	const string& pd {Settings::get().getProjectsDir()};
+	updateProjectsPathLabel();
+	if (not pd.empty()) scanProjects();
+	if (setFileProjectsDirSelector) fileProjectsDirSelect->set_filename(pd);
 	updateBoxProjectActions();
+}
+
+void DialogProject::updateProjectsPathLabel() {
+	const string& pd {Settings::get().getProjectsDir()};
+	labelProjectsPath->set_text(pd.empty() ? "N/A" : (Settings::isPathWritable(pd) ? "" : "🔒") + pd);
 }
 
 void DialogProject::updateBoxProjectActions() {

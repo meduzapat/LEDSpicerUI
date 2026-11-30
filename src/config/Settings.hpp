@@ -96,6 +96,9 @@ public:
 	const string& getDataDir()        const noexcept { return getValue(PATH_DATA);       }
 	const string& getDefaultProject() const noexcept { return getValue(DEFAULT_PROJECT); }
 
+	bool isProjectsDirAuto() const noexcept { return getValue(PATH_PROJECT).empty(); }
+	bool isConfigPathAuto()  const noexcept { return getValue(PATH_CONFIG).empty();  }
+
 	/**
 	 * @return the user override, or the detected projects dir when none is set.
 	 */

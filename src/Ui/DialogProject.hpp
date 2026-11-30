@@ -75,6 +75,11 @@ protected:
 
 	Gtk::FileChooserButton* fileProjectsDirSelect = nullptr;
 
+	Gtk::Switch* switchProjectsAuto = nullptr;
+
+	/// True while signal_show() is mirroring Settings into widgets.
+	bool syncing = false;
+
 	Gtk::Entry* inputNewProjectName = nullptr;
 
 	Gtk::ToggleButton* toggleNewProjectPortable = nullptr;
@@ -103,6 +108,11 @@ protected:
 	 * Activate open/select project if projects and data dirs are set.
 	 */
 	void updateBoxProjectActions();
+
+	/**
+	 * Shows the effective projects dir, locked when not writable.
+	 */
+	void updateProjectsPathLabel();
 
 	/**
 	 * Validates a candidate new-project name.
