@@ -56,6 +56,8 @@ DialogSelect::~DialogSelect() {
 
 void DialogSelect::open() noexcept {
 
+	set_title("Select " + Defaults::titleCase(request->titleType ? *request->titleType : request->linkType) + "s");
+
 	// Dialog need to be realized in order to allow selections on the pre-existing items.
 	show();
 	populatePicker();
@@ -155,9 +157,7 @@ void DialogSelect::load(DataMap& values, const string& ownerUniqueId, const stri
 			const string& keyValue {rawItem.getValue(request->linkKey)};
 			Storage::Data* target  {request->sourceCollection->get(keyValue)};
 			if (not target)
-				throw Message(
-					request->linkType + " '" + keyValue + "' not found"
-				);
+				throw Message(request->linkType + " '" + keyValue + "' not found");
 
 			rawItem.unSet(request->linkKey);
 			auto link{new Storage::Link(

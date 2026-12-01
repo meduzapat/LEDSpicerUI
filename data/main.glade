@@ -4556,7 +4556,6 @@ Turn Auto off to choose it manually.</property>
     <property name="width-request">800</property>
     <property name="height-request">600</property>
     <property name="can-focus">False</property>
-    <property name="title">Select Elements</property>
     <property name="modal">True</property>
     <property name="window-position">center-on-parent</property>
     <property name="destroy-with-parent">True</property>
@@ -4618,7 +4617,6 @@ Turn Auto off to choose it manually.</property>
       <object class="GtkHeaderBar" id="HeaderDialogSelect">
         <property name="visible">True</property>
         <property name="show-close-button">False</property>
-        <property name="title" translatable="yes">Select Elements</property>
         <child>
           <object class="GtkButton" id="BtnCancelSelect">
             <property name="label">_Cancel</property>
