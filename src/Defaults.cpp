@@ -28,8 +28,8 @@ const std::unordered_map<string, Defaults::DeviceInfo> Defaults::devicesInfo = {
 	{"UltimarcUltimate", {
 		"Ultimarc Ipac Ultimate IO",
 		// Description
-		"USB RGB controller with 96 pins and 256 intensity levels. Supports up to 4 boards.",
-		4,              // Max Interfaces
+		"USB RGB controller with 96 pins and 256 intensity levels. Supports up to 2 boards.",
+		2,              // Max Interfaces
 		false,          // Monochrome
 		false,          // Variable number of pins
 		true,           // Layout RGB

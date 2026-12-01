@@ -172,6 +172,13 @@ void DialogDevice::isValid() const {
 			throw Message(deviceName + " that connects to " + (port.empty() ? "<autodetect>" : port) + " already exists");
 		throw Message(deviceName + " already exists");
 	}
+
+	// An out-of-range stored ID was replaced by the first available one.
+	if (action == Actions::LOAD and Defaults::isIdUser(name)) {
+		const string storedId {currentData->getValue(ID, "1")};
+		if (storedId != id)
+			Message::collect(deviceName + " ID " + storedId + " is out of range, changed to " + id);
+	}
 }
 
 void DialogDevice::storeData() noexcept {
