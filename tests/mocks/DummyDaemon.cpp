@@ -31,7 +31,7 @@
 int main(int argc, char* argv[]) {
 	const std::string option {argc > 1 ? argv[1] : ""};
 	if (option == "-v") {
-		std::cout << "LEDSpicer 0.7.1 dummy" << std::endl;
+		std::cout << PACKAGE_DATA_NAME " " MINIMUM_COMPATIBILITY << std::endl;
 		return 0;
 	}
 	if (option == "-h") {

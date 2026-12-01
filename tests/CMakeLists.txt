@@ -111,6 +111,8 @@ set_target_properties(DummyDaemon PROPERTIES
 	OUTPUT_NAME ledspicerd
 	RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/dummy
 )
+# Reports the oldest daemon version the UI accepts.
+target_compile_definitions(DummyDaemon PRIVATE MINIMUM_COMPATIBILITY="${MINIMUM_COMPATIBILITY}")
 
 add_test_executable(DaemonLaunchTest
 	"DaemonLaunchTest.cpp"
