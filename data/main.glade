@@ -4313,7 +4313,8 @@ Choose a project from the list below or create a new project.</property>
                     <property name="visible">True</property>
                     <property name="can-focus">False</property>
                     <property name="tooltip-text">Select the Directory where the projects are stored
-Autodetected if ledspicerd is detected</property>
+Autodetected from how the system starts ledspicerd (-J), or its default.
+Turn Auto off to choose it manually.</property>
                     <property name="action">select-folder</property>
                     <property name="title">Select projects directory</property>
                   </object>
@@ -4321,6 +4322,32 @@ Autodetected if ledspicerd is detected</property>
                     <property name="expand">True</property>
                     <property name="fill">True</property>
                     <property name="position">1</property>
+                  </packing>
+                </child>
+                <child>
+                  <object class="GtkLabel">
+                    <property name="visible">True</property>
+                    <property name="can-focus">False</property>
+                    <property name="margin-start">5</property>
+                    <property name="label">Auto</property>
+                  </object>
+                  <packing>
+                    <property name="expand">False</property>
+                    <property name="fill">True</property>
+                    <property name="position">2</property>
+                  </packing>
+                </child>
+                <child>
+                  <object class="GtkSwitch" id="SwitchProjectsAuto">
+                    <property name="visible">True</property>
+                    <property name="can-focus">True</property>
+                    <property name="valign">center</property>
+                    <property name="active">True</property>
+                  </object>
+                  <packing>
+                    <property name="expand">False</property>
+                    <property name="fill">False</property>
+                    <property name="position">3</property>
                   </packing>
                 </child>
               </object>
@@ -4958,18 +4985,45 @@ Autodetected if ledspicer is installed</property>
                               </packing>
                             </child>
                             <child>
-                              <object class="GtkLabel" id="LabelConfigPath">
+                              <object class="GtkEntry" id="EntryConfigPath">
                                 <property name="visible">True</property>
-                                <property name="sensitive">False</property>
-                                <property name="can-focus">False</property>
-                                <property name="label" translatable="yes">/etc/ledspicer.conf</property>
-                                <property name="ellipsize">middle</property>
-                                <property name="xalign">0.019999999552965164</property>
+                                <property name="can-focus">True</property>
+                                <property name="tooltip-text">Configuration file the daemon reads.
+Autodetected from how the system starts ledspicerd (-c), or its default.
+Turn Auto off to set it manually.</property>
+                                <property name="placeholder-text">Saved inside each project directory</property>
+                                <property name="secondary-icon-tooltip-text">Read-only</property>
                               </object>
                               <packing>
                                 <property name="expand">True</property>
                                 <property name="fill">True</property>
                                 <property name="position">1</property>
+                              </packing>
+                            </child>
+                            <child>
+                              <object class="GtkLabel">
+                                <property name="visible">True</property>
+                                <property name="can-focus">False</property>
+                                <property name="margin-start">5</property>
+                                <property name="label">Auto</property>
+                              </object>
+                              <packing>
+                                <property name="expand">False</property>
+                                <property name="fill">True</property>
+                                <property name="position">2</property>
+                              </packing>
+                            </child>
+                            <child>
+                              <object class="GtkSwitch" id="SwitchConfigAuto">
+                                <property name="visible">True</property>
+                                <property name="can-focus">True</property>
+                                <property name="valign">center</property>
+                                <property name="active">True</property>
+                              </object>
+                              <packing>
+                                <property name="expand">False</property>
+                                <property name="fill">False</property>
+                                <property name="position">3</property>
                               </packing>
                             </child>
                           </object>

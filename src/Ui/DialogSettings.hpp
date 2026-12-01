@@ -4,7 +4,7 @@
  * @since     Feb 6, 2026
  * @author    Patricio A. Rossi (MeduZa)
  *
- * @copyright Copyright © 2018 - 2026 Patricio A. Rossi (MeduZa)
+ * @copyright Copyright © 2018 - 2027 Patricio A. Rossi (MeduZa)
  *
  * @copyright LEDSpicerUI is free software: you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -95,17 +95,16 @@ public:
 	void setBinaryPath(const string& binaryPath, bool setFileBinarySelector);
 
 	/**
-	 * Sets the config file path and updates the label.
+	 * Sets the detected config file path and updates the entry.
 	 * @param configPath
 	 */
-	void setConfigPath(const string& configPath);
+	void setDetectedConfigPath(const string& configPath);
 
 protected:
 
 	Gtk::Label
 		* labelBinaryPath   = nullptr,
 		* labelBinaryStatus = nullptr,
-		* labelConfigPath   = nullptr,
 		* labelDataPath     = nullptr,
 		* labelSystemFiles  = nullptr;
 
@@ -116,7 +115,10 @@ protected:
 
 	Gtk::Button* btnThemeRefresh = nullptr;
 
+	Gtk::Entry* entryConfigPath = nullptr;
+
 	Gtk::Switch
+		* switchConfigAuto         = nullptr,
 		* switchInteractiveMode    = nullptr,
 		* switchPreserveEmptyDir   = nullptr,
 		* switchRemoveInvalidItems = nullptr,
@@ -156,6 +158,18 @@ protected:
 	void setDataDir(const string& dataDir, bool setFileDataDirSelector);
 	void updateDataDirLabels();
 	void processDataDir();
+
+	/**
+	 * Stores the user's config path override (empty = detected) and flags a
+	 * project reload when the open project's config moves.
+	 * @param configPath
+	 */
+	void setConfigOverride(const string& configPath);
+
+	/**
+	 * Mirrors the effective config path into the entry, locked when not writable.
+	 */
+	void updateConfigPathEntry();
 
 	/**
 	 * Persists Settings and pushes a transient status-bar confirmation.

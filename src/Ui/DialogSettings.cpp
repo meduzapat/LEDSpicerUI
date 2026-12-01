@@ -4,7 +4,7 @@
  * @since     Feb 6, 2026
  * @author    Patricio A. Rossi (MeduZa)
  *
- * @copyright Copyright © 2018 - 2026 Patricio A. Rossi (MeduZa)
+ * @copyright Copyright © 2018 - 2027 Patricio A. Rossi (MeduZa)
  *
  * @copyright LEDSpicerUI is free software: you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -21,6 +21,7 @@
  */
 
 #include "DialogSettings.hpp"
+#include "DaemonLaunch.hpp"
 
 using namespace LEDSpicerUI::Ui;
 using LEDSpicerUI::Config::Settings;
@@ -147,7 +148,9 @@ DialogSettings::DialogSettings(BaseObjectType* obj, const Glib::RefPtr<Gtk::Buil
 	builder->get_widget("LabelBinaryStatus", labelBinaryStatus);
 	builder->get_widget("LabelDataPath",     labelDataPath);
 	builder->get_widget("LabelSystemFiles",  labelSystemFiles);
-	builder->get_widget("LabelConfigPath",   labelConfigPath);
+	builder->get_widget("EntryConfigPath",   entryConfigPath);
+	builder->get_widget("SwitchConfigAuto",  switchConfigAuto);
+	Defaults::linkSwitchToWidget(switchConfigAuto, entryConfigPath, true);
 
 	add_button("_Close", Gtk::ResponseType::RESPONSE_CLOSE);
 
@@ -188,6 +191,14 @@ DialogSettings::DialogSettings(BaseObjectType* obj, const Glib::RefPtr<Gtk::Buil
 		fileBinary->get_parent()->set_tooltip_text(
 			pathsFrozen ? "Save or discard the project changes to change the binary." : ""
 		);
+		// Same freeze for the config path; without a daemon there is none to set.
+		switchConfigAuto->set_active(s.isConfigPathAuto());
+		switchConfigAuto->set_sensitive(s.hasBinary() and not pathsFrozen);
+		entryConfigPath->set_sensitive(s.hasBinary() and not pathsFrozen and not switchConfigAuto->get_active());
+		switchConfigAuto->get_parent()->set_tooltip_text(
+			pathsFrozen ? "Save or discard the project changes to change the configuration file." : ""
+		);
+		updateConfigPathEntry();
 		if (not s.getDataDir().empty())
 			fileDataDirSelect->set_filename(s.getDataDir());
 		switchInteractiveMode->set_active(s.isInteractiveMode());
@@ -316,6 +327,28 @@ DialogSettings::DialogSettings(BaseObjectType* obj, const Glib::RefPtr<Gtk::Buil
 		commit("Binary path updated");
 	});
 
+	// Auto drops the override; manual starts from the current path.
+	switchConfigAuto->property_active().signal_changed().connect([this]() {
+		if (syncing) return;
+		setConfigOverride(switchConfigAuto->get_active() ? "" : Settings::get().getConfigPath());
+	});
+
+	// Committed on Enter or focus-out: a change may reload the open project.
+	auto commitConfigEntry = [this]() {
+		const string path {entryConfigPath->get_text()};
+		if (path == Settings::get().getConfigPath()) return;
+		// Empty means automatic.
+		if (path.empty())
+			switchConfigAuto->set_active(true);
+		else
+			setConfigOverride(path);
+	};
+	entryConfigPath->signal_activate().connect(commitConfigEntry);
+	entryConfigPath->signal_focus_out_event().connect([commitConfigEntry](GdkEventFocus*) {
+		commitConfigEntry();
+		return false;
+	});
+
 	fileDataDirSelect->signal_file_set().connect([this]() {
 		setDataDir(fileDataDirSelect->get_filename(), false);
 		if (Settings::get().getColorFiles().empty())
@@ -391,16 +424,18 @@ void DialogSettings::updateBinaryStatusLabel(const string& version) {
 	const bool detected = not version.empty();
 	if (not detected) {
 		Settings::get().setBinaryPath("");
-		Settings::get().setConfigPath("");
+		Settings::get().setDetectedConfigPath("");
 		labelBinaryStatus->set_text("Status: ❌ Not detected");
 		labelBinaryPath->set_text("N/A");
-		labelConfigPath->set_text("Will be saved inside the project directory");
 	}
 	else {
 		labelBinaryStatus->set_text("Status: ✅ Detected (" + version + ")");
 		labelBinaryPath->set_text(Settings::get().getBinaryPath());
 	}
 	switchInteractiveMode->set_sensitive(detected);
+	switchConfigAuto->set_sensitive(detected);
+	entryConfigPath->set_sensitive(detected and not switchConfigAuto->get_active());
+	updateConfigPathEntry();
 }
 
 void DialogSettings::processBinary() {
@@ -434,26 +469,47 @@ void DialogSettings::processBinary() {
 
 		val = Defaults::extractAfter(line, "Projects dir:");
 		if (not val.empty()) {
-			Settings::get().setProjectsDir(val);
+			Settings::get().setDetectedProjectsDir(val);
 			continue;
 		}
 
 		val = Defaults::extractAfter(line, "will use ");
 		if (not val.empty()) {
-			setConfigPath(val);
+			setDetectedConfigPath(val);
 		}
 	}
+
+	// -h reports compiled defaults; the launcher's -c and -J are what the daemon really uses.
+	const auto launch {DaemonLaunch::detect(binary)};
+	if (not launch.configPath.empty())
+		setDetectedConfigPath(launch.configPath);
+	if (not launch.projectsDir.empty())
+		Settings::get().setDetectedProjectsDir(launch.projectsDir);
 }
 
-void DialogSettings::setConfigPath(const string& configPath) {
+void DialogSettings::setDetectedConfigPath(const string& configPath) {
+	Settings::get().setDetectedConfigPath(configPath);
+	updateConfigPathEntry();
+}
 
-	Settings::get().setConfigPath(configPath);
-	if (configPath.empty()) {
-		labelConfigPath->set_text("N/A");
-		return;
-	}
-	// The label describes this exact path; the active source may differ.
-	labelConfigPath->set_text((Settings::isPathWritable(configPath) ? "" : "🔒") + configPath);
+void DialogSettings::setConfigOverride(const string& configPath) {
+	auto& settings {Settings::get()};
+	const string oldConfigPath {settings.getActiveConfigPath()};
+	settings.setConfigPath(configPath);
+	if (not settings.getCurrentProject().empty() and oldConfigPath != settings.getActiveConfigPath())
+		needProjectReload = true;
+	updateConfigPathEntry();
+	commit("Configuration file updated");
+}
+
+void DialogSettings::updateConfigPathEntry() {
+	// The entry describes this exact path; the active source may differ.
+	const string& configPath {Settings::get().getConfigPath()};
+	entryConfigPath->set_text(configPath);
+	if (configPath.empty() or Settings::isPathWritable(configPath))
+		entryConfigPath->unset_icon(Gtk::ENTRY_ICON_SECONDARY);
+	else
+		entryConfigPath->set_icon_from_icon_name("changes-prevent-symbolic", Gtk::ENTRY_ICON_SECONDARY);
 }
 
 void DialogSettings::setDataDir(const string& dataDir, bool setFileDataDirSelector) {

@@ -105,6 +105,23 @@ add_test_executable(DefaultsTest
 	""
 )
 
+# Stand-in ledspicerd for suites that need a daemon process.
+add_executable(DummyDaemon mocks/DummyDaemon.cpp)
+set_target_properties(DummyDaemon PROPERTIES
+	OUTPUT_NAME ledspicerd
+	RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/dummy
+)
+# Reports the oldest daemon version the UI accepts.
+target_compile_definitions(DummyDaemon PRIVATE MINIMUM_COMPATIBILITY="${MINIMUM_COMPATIBILITY}")
+
+add_test_executable(DaemonLaunchTest
+	"DaemonLaunchTest.cpp"
+	"${COMMON_SRCS};${CMAKE_SOURCE_DIR}/src/DaemonLaunch.cpp"
+	""
+)
+add_dependencies(DaemonLaunchTest DummyDaemon)
+target_compile_definitions(DaemonLaunchTest PRIVATE DUMMY_DAEMON="$<TARGET_FILE:DummyDaemon>")
+
 add_test_executable(ValuesTest
 	"ValuesTest.cpp"
 	"${COMMON_SRCS};"

@@ -4,7 +4,7 @@
  * @since     May 10, 2026
  * @author    Patricio A. Rossi (MeduZa)
  *
- * @copyright Copyright © 2018 - 2026 Patricio A. Rossi (MeduZa)
+ * @copyright Copyright © 2018 - 2027 Patricio A. Rossi (MeduZa)
  *
  * @copyright LEDSpicerUI is free software: you can redistribute it and/or modify it
  * under the terms of the GNU General Public License as published by the
@@ -114,7 +114,8 @@ TEST_F(SettingsTest, LoadFillsMissingKeysWithDefaults) {
 TEST_F(SettingsTest, VolatileState) {
 	auto& s = Settings::get();
 
-	s.setConfigPath("/etc/ledspicer/ledspicer.conf");
+	s.setBinaryPath("/usr/bin/ledspicerd");
+	s.setDetectedConfigPath("/etc/ledspicer/ledspicer.conf");
 	EXPECT_EQ("/etc/ledspicer/ledspicer.conf", s.getConfigPath());
 
 	s.setProjectsDir("/home/user/projects/");
@@ -203,7 +204,8 @@ TEST_F(SettingsTest, Writability) {
 	auto& s = Settings::get();
 
 	// Volatile state survives load(); reset it so this test is order-independent.
-	s.setConfigPath("");
+	s.setBinaryPath("/usr/bin/ledspicerd");
+	s.setDetectedConfigPath("");
 	s.setCurrentProject("");
 
 	// Nothing configured → nothing writable.
@@ -225,7 +227,7 @@ TEST_F(SettingsTest, Writability) {
 	EXPECT_TRUE(s.isProjectDirWritable());
 
 	// Creatable system config → System source; missing file probes its directory.
-	s.setConfigPath(base + "ledspicer.conf");
+	s.setDetectedConfigPath(base + "ledspicer.conf");
 	s.setCurrentProject("brandNew");
 	EXPECT_EQ(Settings::ConfigSource::System, s.getConfigSource());
 	EXPECT_TRUE(s.isRootConfigWritable());
@@ -235,7 +237,7 @@ TEST_F(SettingsTest, Writability) {
 		fs::create_directories(base + "locked");
 		std::ofstream(base + "locked/" CONFIG_FILE) << "";
 		fs::permissions(base + "locked/" CONFIG_FILE, fs::perms::owner_read);
-		s.setConfigPath(base + "locked/" CONFIG_FILE);
+		s.setDetectedConfigPath(base + "locked/" CONFIG_FILE);
 		s.setCurrentProject("brandNew");
 		// An existing read-only system config stays the source, locked.
 		EXPECT_EQ(Settings::ConfigSource::System, s.getConfigSource());
@@ -255,7 +257,8 @@ TEST_F(SettingsTest, ConfigSourceResolution) {
 	s.setProjectsDir(base + "projects/");
 
 	// No project selected → System.
-	s.setConfigPath("");
+	s.setBinaryPath("/usr/bin/ledspicerd");
+	s.setDetectedConfigPath("");
 	s.setCurrentProject("");
 	EXPECT_EQ(Settings::ConfigSource::System, s.getConfigSource());
 
@@ -264,7 +267,7 @@ TEST_F(SettingsTest, ConfigSourceResolution) {
 	EXPECT_EQ(Settings::ConfigSource::Project, s.getConfigSource());
 
 	// No config anywhere, system location writable → System.
-	s.setConfigPath(base + CONFIG_FILE);
+	s.setDetectedConfigPath(base + CONFIG_FILE);
 	s.setCurrentProject("existing");
 	EXPECT_EQ(Settings::ConfigSource::System, s.getConfigSource());
 
@@ -290,7 +293,7 @@ TEST_F(SettingsTest, ConfigSourceResolution) {
 	if (geteuid() != 0) {
 		fs::create_directories(base + "locked");
 		fs::permissions(base + "locked", fs::perms::owner_read | fs::perms::owner_exec);
-		s.setConfigPath(base + "locked/" CONFIG_FILE);
+		s.setDetectedConfigPath(base + "locked/" CONFIG_FILE);
 		s.setCurrentProject("brandNew");
 		EXPECT_EQ(Settings::ConfigSource::Project, s.getConfigSource());
 		fs::permissions(base + "locked", fs::perms::owner_all);
@@ -320,4 +323,63 @@ TEST_F(SettingsTest, BinaryAndInteractive) {
 int main(int argc, char** argv) {
 	::testing::InitGoogleTest(&argc, argv);
 	return RUN_ALL_TESTS();
+}
+
+TEST_F(SettingsTest, ConfigPathOverride) {
+	auto& s = Settings::get();
+	s.setBinaryPath("/usr/bin/ledspicerd");
+	s.setDetectedConfigPath("/etc/ledspicer.conf");
+
+	// No override → detected.
+	EXPECT_EQ("/etc/ledspicer.conf", s.getConfigPath());
+
+	s.setConfigPath("/userdata/ledspicer.conf");
+	EXPECT_EQ("/userdata/ledspicer.conf", s.getConfigPath());
+
+	// Persisted: survives a save/load round trip.
+	const Values snap(s.begin(), s.end());
+	s.load(Values{{"binaryPath", "/usr/bin/ledspicerd"}});
+	EXPECT_EQ("/etc/ledspicer.conf", s.getConfigPath());
+	s.load(snap);
+	EXPECT_EQ("/userdata/ledspicer.conf", s.getConfigPath());
+
+	// Clearing it returns to detection.
+	s.setConfigPath("");
+	EXPECT_EQ("/etc/ledspicer.conf", s.getConfigPath());
+
+	// No daemon → no system config, override or not.
+	s.setConfigPath("/userdata/ledspicer.conf");
+	s.setBinaryPath("");
+	EXPECT_TRUE(s.getConfigPath().empty());
+}
+
+TEST_F(SettingsTest, ProjectsDirOverride) {
+	auto& s = Settings::get();
+	s.setDetectedProjectsDir("/home/user/.local/share/ledspicer/projects/");
+
+	EXPECT_EQ("/home/user/.local/share/ledspicer/projects/", s.getProjectsDir());
+
+	s.setProjectsDir("/userdata/projects/");
+	EXPECT_EQ("/userdata/projects/", s.getProjectsDir());
+
+	// A different detection keeps the override.
+	s.setDetectedProjectsDir("/root/.local/share/ledspicer/projects/");
+	EXPECT_EQ("/userdata/projects/", s.getProjectsDir());
+
+	s.setProjectsDir("");
+	EXPECT_EQ("/root/.local/share/ledspicer/projects/", s.getProjectsDir());
+}
+
+TEST_F(SettingsTest, ProjectsDirStoredDetectionIsNoOverride) {
+	auto& s = Settings::get();
+	// Earlier versions persisted the detected dir.
+	s.load(Values{{"projectsDir", "/home/user/.local/share/ledspicer/projects/"}});
+	s.setDetectedProjectsDir("/home/user/.local/share/ledspicer/projects/");
+
+	const Values snap(s.begin(), s.end());
+	EXPECT_TRUE(snap.getValue(Settings::PATH_PROJECT).empty());
+
+	// Detection now follows the daemon.
+	s.setDetectedProjectsDir("/root/.local/share/ledspicer/projects/");
+	EXPECT_EQ("/root/.local/share/ledspicer/projects/", s.getProjectsDir());
 }
