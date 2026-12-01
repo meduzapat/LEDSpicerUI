@@ -80,6 +80,9 @@ public:
 		/// Writability marker for the per-link buttons.
 		const char* lockClass = CSS_RO_LOCKED_PROJECT;
 
+		/// Type label for the title when linkType (XML tag) is not user friendly; nullptr uses linkType.
+		const string* titleType = nullptr;
+
 	};
 
 	virtual ~DialogSelect();

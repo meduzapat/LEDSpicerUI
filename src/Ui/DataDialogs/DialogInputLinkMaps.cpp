@@ -39,7 +39,9 @@ DialogInputLinkMaps::DialogInputLinkMaps(
 		{},
 		CollectionHandler::getInstance(COLLECTION_INPUT_MAPS),
 		{},
-		2
+		2,
+		CSS_RO_LOCKED_PROJECT,
+		&TYPE_INPUT_MAP
 	}
 {
 	Gtk::Button

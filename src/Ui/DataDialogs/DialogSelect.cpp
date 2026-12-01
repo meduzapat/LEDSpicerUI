@@ -56,6 +56,8 @@ DialogSelect::~DialogSelect() {
 
 void DialogSelect::open() noexcept {
 
+	set_title("Select " + Defaults::titleCase(request->titleType ? *request->titleType : request->linkType) + "s");
+
 	// Dialog need to be realized in order to allow selections on the pre-existing items.
 	show();
 	populatePicker();
