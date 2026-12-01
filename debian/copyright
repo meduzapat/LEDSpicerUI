@@ -4,11 +4,11 @@ Upstream-Contact: Patricio A. Rossi (MeduZa) <meduzapat@netscape.net>
 Source: https://github.com/meduzapat/LEDSpicerUI
 
 Files: *
-Copyright: 2023-2026 Patricio A. Rossi (MeduZa) <meduzapat@netscape.net>
+Copyright: 2023-2027 Patricio A. Rossi (MeduZa) <meduzapat@netscape.net>
 License: GPL-3.0-or-later
 
 Files: debian/*
-Copyright: 2023-2026 Patricio A. Rossi (MeduZa) <meduzapat@netscape.net>
+Copyright: 2023-2027 Patricio A. Rossi (MeduZa) <meduzapat@netscape.net>
 License: GPL-3.0-or-later
 
 License: GPL-3.0-or-later

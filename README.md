@@ -35,7 +35,7 @@ Launch **LEDSpicer UI** from your applications menu, or run `ledspicerui` from a
 
 ## License
 
-Copyright (C) 2018 - 2026 Patricio A. Rossi
+Copyright (C) 2018 - 2027 Patricio A. Rossi
 
 LEDSpicer™ is free software: you can redistribute it and/or modify it
 under the terms of the GNU General Public License as published by the
