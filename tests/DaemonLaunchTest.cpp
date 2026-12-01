@@ -20,10 +20,14 @@
  * with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <signal.h>
+#include <sys/wait.h>
 #include <gtest/gtest.h>
 #include "DaemonLaunch.hpp"
+#include "config/Settings.hpp"
 
 using namespace LEDSpicerUI;
+using namespace LEDSpicerUI::Constants;
 
 TEST(DaemonLaunchTest, ParseArgsShortAndLong) {
 	auto p {DaemonLaunch::parseArgs({"ledspicerd", "-c", "/a.conf", "-J", "/projects"})};
@@ -95,4 +99,54 @@ TEST(DaemonLaunchTest, IsBinary) {
 	EXPECT_FALSE(DaemonLaunch::isBinary("ledspicerd-not-in-path", binary));
 
 	std::filesystem::remove_all(dir);
+}
+
+/**
+ * Runs the dummy daemon so detect() finds a real process.
+ */
+class DaemonLaunchDetectTest : public ::testing::Test {
+
+protected:
+
+	Glib::Pid pid = 0;
+
+	/**
+	 * Starts the dummy with args and waits until /proc shows its command line.
+	 * @param args
+	 */
+	void launch(const StringVector& args) {
+		StringVector argv {DUMMY_DAEMON};
+		argv.insert(argv.end(), args.begin(), args.end());
+		Glib::spawn_async("", argv, Glib::SPAWN_DO_NOT_REAP_CHILD, Glib::SlotSpawnChildSetup(), &pid);
+		// Until exec completes the child still shows the parent's command line.
+		const string cmdline {"/proc/" + std::to_string(pid) + "/cmdline"};
+		for (int i {0}; i < 100 and Glib::file_get_contents(cmdline).find(DUMMY_DAEMON) != 0; ++i)
+			Glib::usleep(10000);
+	}
+
+	void TearDown() override {
+		kill(pid, SIGTERM);
+		waitpid(pid, nullptr, 0);
+		Glib::spawn_close_pid(pid);
+	}
+};
+
+TEST_F(DaemonLaunchDetectTest, Running) {
+	launch({"-f", "-c", "/userdata/arcade.conf", "--projects-dir", "/userdata/projects/"});
+	const auto p {DaemonLaunch::detect(DUMMY_DAEMON)};
+	EXPECT_EQ("/userdata/arcade.conf", p.configPath);
+	EXPECT_EQ("/userdata/projects/", p.projectsDir);
+}
+
+TEST_F(DaemonLaunchDetectTest, RunningOtherBinary) {
+	launch({"-c", "/userdata/arcade.conf"});
+	EXPECT_TRUE(DaemonLaunch::detect("/bin/sh").configPath.empty());
+}
+
+TEST_F(DaemonLaunchDetectTest, IgnoresSandboxDaemon) {
+	const string sandboxDir {Glib::build_filename(Glib::get_tmp_dir(), TEST_SANDBOX_DIR)};
+	launch({"-c", Glib::build_filename(sandboxDir, CONFIG_FILE), "-J", sandboxDir});
+	const auto p {DaemonLaunch::detect(DUMMY_DAEMON)};
+	EXPECT_TRUE(p.configPath.empty());
+	EXPECT_TRUE(p.projectsDir.empty());
 }

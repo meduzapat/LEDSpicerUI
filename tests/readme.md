@@ -34,7 +34,7 @@ This mirrors what the CI workflow and `Dockerfile` do.
 |---|---|
 | `tests/Ui/Storage/` | `Data` model and collection suites. |
 | `tests/config/` | Config file reader/writer suites. |
-| `tests/mocks/` | Lightweight `Data` doubles (`MockData`, `MockBasicData`, `ElementObserverMock`). |
+| `tests/mocks/` | Lightweight `Data` doubles (`MockData`, `MockBasicData`, `ElementObserverMock`) and `DummyDaemon`, a stand-in `ledspicerd` built as `tests/dummy/ledspicerd`. |
 | `tests/data/` | Sample XML fixtures, reached at runtime via `PACKAGE_SAMPLES_DIR`. |
 | `tests/CMakeLists.txt` | Suite registration and shared source groups. |
 
