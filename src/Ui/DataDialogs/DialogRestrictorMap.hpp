@@ -85,6 +85,13 @@ protected:
 	 */
 	bool checkAvailableInterfaces() const noexcept;
 
+	/**
+	 * Checks if an interface is already mapped in the owner restrictor.
+	 * @param id the interface id.
+	 * @return true if in use.
+	 */
+	bool isInterfaceUsed(const string& id) const noexcept;
+
 	const string& getType() const noexcept override { return TYPE_RESTRICTOR_MAP; }
 
 	const char* getLockClass() const noexcept override { return CSS_RO_LOCKED_CONFIG; }
