@@ -24,6 +24,7 @@
 #include <sys/wait.h>
 #include <gtest/gtest.h>
 #include "DaemonLaunch.hpp"
+#include "DaemonSandbox.hpp"
 #include "config/Settings.hpp"
 
 using namespace LEDSpicerUI;
@@ -144,7 +145,7 @@ TEST_F(DaemonLaunchDetectTest, RunningOtherBinary) {
 }
 
 TEST_F(DaemonLaunchDetectTest, IgnoresSandboxDaemon) {
-	const string sandboxDir {Glib::build_filename(Glib::get_tmp_dir(), TEST_SANDBOX_DIR)};
+	const string sandboxDir {DaemonSandbox::getDir()};
 	launch({"-c", Glib::build_filename(sandboxDir, CONFIG_FILE), "-J", sandboxDir});
 	const auto p {DaemonLaunch::detect(DUMMY_DAEMON)};
 	EXPECT_TRUE(p.configPath.empty());

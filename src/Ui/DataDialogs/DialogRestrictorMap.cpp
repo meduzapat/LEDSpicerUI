@@ -164,7 +164,7 @@ void DialogRestrictorMap::afterCreate(Storage::BoxButton&) noexcept {
 
 void DialogRestrictorMap::afterDeleteConfirmation(Storage::BoxButton& boxButton) noexcept {
 	DialogForm::afterDeleteConfirmation(boxButton);
-	// Assume that after deleting we can add a new map
+	// Deleting a map frees an interface, so adding is possible again.
 	btnAdd->set_sensitive(true);
 	if (onMapsChanged) onMapsChanged();
 }

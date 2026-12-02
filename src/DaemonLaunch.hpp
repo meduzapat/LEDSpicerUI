@@ -74,10 +74,21 @@ public:
 	 */
 	static bool isBinary(const string& argv0, const string& binary);
 
-protected:
-
 	/// systemd unit installed by LEDSpicer.
 	inline static const string DAEMON_UNIT {"ledspicerd.service"};
+
+	/**
+	 * @return the PIDs of every running daemon process.
+	 */
+	static StringVector runningPids();
+
+	/**
+	 * @param pid
+	 * @return the process command line; empty when it exited or is a zombie.
+	 */
+	static StringVector commandLine(const string& pid);
+
+protected:
 
 	/**
 	 * @return the unit's ExecStart command line, or empty without systemd or the unit.

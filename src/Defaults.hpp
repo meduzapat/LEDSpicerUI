@@ -978,6 +978,22 @@ public:
 	static bool runCommand(const string& command, string& output);
 
 	/**
+	 * Runs a command while the UI keeps running, for commands that may wait on
+	 * the user (e.g. a polkit password prompt).
+	 * @param argv   command and arguments; argv[0] is searched in PATH.
+	 * @param output captured stdout; any stderr is appended after it.
+	 * @return true if the command exited with status 0.
+	 */
+	static bool runCommandAsync(const StringVector& argv, string& output);
+
+	/**
+	 * Polls done() up to timeoutMs, pumping the UI so spinners animate and
+	 * watches run.
+	 * @return done()'s final value.
+	 */
+	static bool waitUntil(const std::function<bool()>& done, int timeoutMs);
+
+	/**
 	 * Sanitizes a string for use as a filename or directory name.
 	 * Removes control characters, filesystem-unsafe characters (/ \ : * ? " < > |),
 	 * and leading dots. Truncates to maxLen bytes.

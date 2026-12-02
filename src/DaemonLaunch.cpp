@@ -21,6 +21,7 @@
  */
 
 #include "DaemonLaunch.hpp"
+#include "DaemonSandbox.hpp"
 #include "config/Settings.hpp"
 
 using namespace LEDSpicerUI;
@@ -31,8 +32,8 @@ DaemonLaunch::Paths DaemonLaunch::detect(const string& binary) {
 	if (const auto argv {systemdArgv()}; not argv.empty() and isBinary(argv.front(), binary))
 		return parseArgs(argv);
 
-	// Our own test daemon runs from the sandbox; it says nothing about the system.
-	const string sandboxConfig {Glib::build_filename(Glib::get_tmp_dir(), TEST_SANDBOX_DIR, CONFIG_FILE)};
+	// The UI's test daemon runs from the sandbox and says nothing about the system launch.
+	const string sandboxConfig {Glib::build_filename(DaemonSandbox::getDir(), CONFIG_FILE)};
 	for (const auto& argv : runningArgv()) {
 		if (not isBinary(argv.front(), binary))
 			continue;
@@ -90,26 +91,36 @@ StringVector DaemonLaunch::systemdArgv() {
 
 std::vector<StringVector> DaemonLaunch::runningArgv() {
 	std::vector<StringVector> result;
-	string pids;
-	if (not Defaults::runCommand("pidof " + DAEMON_BINARY, pids))
-		return result;
-	std::istringstream pidList(pids);
-	for (string pid; pidList >> pid;) {
-		string cmdline;
-		try {
-			cmdline = Glib::file_get_contents("/proc/" + pid + "/cmdline");
-		}
-		// Exited since pidof.
-		catch (const Glib::FileError&) {
-			continue;
-		}
-		// NUL separated; a zombie has none.
-		std::istringstream args(cmdline);
-		StringVector argv;
-		for (string arg; std::getline(args, arg, '\0');)
-			argv.push_back(arg);
-		if (not argv.empty())
-			result.push_back(argv);
-	}
+	for (const auto& pid : runningPids())
+		if (auto argv {commandLine(pid)}; not argv.empty())
+			result.push_back(std::move(argv));
 	return result;
+}
+
+StringVector DaemonLaunch::runningPids() {
+	string output;
+	if (not Defaults::runCommand("pidof " + DAEMON_BINARY, output))
+		return {};
+	std::istringstream pidList(output);
+	StringVector pids;
+	for (string pid; pidList >> pid;)
+		pids.push_back(pid);
+	return pids;
+}
+
+StringVector DaemonLaunch::commandLine(const string& pid) {
+	string cmdline;
+	try {
+		cmdline = Glib::file_get_contents("/proc/" + pid + "/cmdline");
+	}
+	// Exited since it was listed.
+	catch (const Glib::FileError&) {
+		return {};
+	}
+	// NUL separated; a zombie has none.
+	std::istringstream args(cmdline);
+	StringVector argv;
+	for (string arg; std::getline(args, arg, '\0');)
+		argv.push_back(arg);
+	return argv;
 }

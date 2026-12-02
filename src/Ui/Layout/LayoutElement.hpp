@@ -22,7 +22,7 @@
 
 #include "StripRenderer.hpp"
 #include "Storage/Element.hpp"
-#include "DaemonHandler.hpp"
+#include "TestSession.hpp"
 #include "config/Settings.hpp"
 
 #pragma once

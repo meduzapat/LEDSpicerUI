@@ -176,6 +176,8 @@ add_executable(ledspicerui
 	src/DaemonLaunch.cpp
 	src/DaemonHandler.cpp
 	src/DaemonSandbox.cpp
+	src/DaemonTakeover.cpp
+	src/TestSession.cpp
 	src/Ui/MainWindow.cpp
 	src/LEDSpicerUI.cpp
 )
@@ -215,6 +217,29 @@ if(INSTALL_DESKTOP_ENTRY)
 	install(FILES ${CMAKE_SOURCE_DIR}/data/icons/48/${APP_ID}.png       DESTINATION share/icons/hicolor/48x48/apps)
 endif()
 
+# Daemon management: lets a group stop/start the daemon unit; inert until a user joins it.
+# Locations come from systemd and polkit (-D overrides them); a system without either skips its file.
+set(DAEMON_MANAGER_GROUP "ledspicer")
+target_compile_definitions(ledspicerui PRIVATE DAEMON_MANAGER_GROUP="${DAEMON_MANAGER_GROUP}")
+if(NOT SYSUSERS_DIR)
+	pkg_get_variable(SYSUSERS_DIR systemd sysusersdir)
+endif()
+if(NOT POLKIT_RULES_DIR)
+	# polkit publishes no rules dir, only its prefix.
+	pkg_get_variable(POLKIT_PREFIX polkit-gobject-1 prefix)
+	if(POLKIT_PREFIX)
+		set(POLKIT_RULES_DIR "${POLKIT_PREFIX}/share/polkit-1/rules.d")
+	endif()
+endif()
+if(POLKIT_RULES_DIR)
+	configure_file(${CMAKE_SOURCE_DIR}/data/50-ledspicerui.rules.in ${STAGE_DIR}/50-ledspicerui.rules @ONLY)
+	install(FILES ${STAGE_DIR}/50-ledspicerui.rules DESTINATION ${POLKIT_RULES_DIR})
+endif()
+if(SYSUSERS_DIR)
+	configure_file(${CMAKE_SOURCE_DIR}/data/ledspicerui.sysusers.in ${STAGE_DIR}/ledspicerui.conf @ONLY)
+	install(FILES ${STAGE_DIR}/ledspicerui.conf DESTINATION ${SYSUSERS_DIR})
+endif()
+
 if(HAVE_GTEST)
 	add_subdirectory(tests)
 endif()
@@ -229,4 +254,9 @@ message(STATUS "GTKmm:         ${GTKMM30_VERSION}")
 message(STATUS "TinyXML2:      ${TINYXML2_VERSION}")
 message(STATUS "Prefix:        ${CMAKE_INSTALL_PREFIX}")
 message(STATUS "Desktop Entry: ${INSTALL_DESKTOP_ENTRY}")
+message(STATUS "Polkit rules:  ${POLKIT_RULES_DIR}")
+message(STATUS "Sysusers:      ${SYSUSERS_DIR}")
+if(NOT POLKIT_RULES_DIR OR NOT SYSUSERS_DIR)
+	message(STATUS "Daemon manager: polkit/systemd not found, matching files not installed")
+endif()
 message(STATUS "Tests Enabled: ${HAVE_GTEST}")

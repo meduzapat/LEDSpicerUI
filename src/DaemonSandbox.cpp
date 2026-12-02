@@ -82,6 +82,10 @@ void DaemonSandbox::regenerate(
 	}
 
 	settings.setValue("logLevel", "Debug");
+	// The test daemon runs under the UI's user; a different id in its config would make
+	// its privilege drop fail, so the sandbox uses the UI's own ids.
+	settings.setValue("userId",  std::to_string(getuid()));
+	settings.setValue("groupId", std::to_string(getgid()));
 
 	// Neither need processes.
 	const BoxButtonCollection noProcesses;

@@ -133,7 +133,7 @@ TEST_F(ValuesTest, emptyNumberConstant) {
 }
 
 TEST_F(ValuesTest, isNumber) {
-	// SetUp gives us "value"="42" and "boolean"=HUMAN_TRUE.
+	// SetUp provides "value"="42" and "boolean"=HUMAN_TRUE.
 	EXPECT_TRUE (values->isNumber("value"));
 	EXPECT_FALSE(values->isNumber("boolean"));
 	EXPECT_FALSE(values->isNumber("name"));

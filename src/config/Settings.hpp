@@ -194,12 +194,6 @@ public:
 	 */
 	static bool isPathWritable(const string& path) noexcept;
 
-	/**
-	 * Runtime flag: the staged config no longer matches the live data and must be redeployed.
-	 */
-	bool isConfigDirty()      const noexcept { return configDirty;  }
-	void setConfigDirty(bool value) noexcept { configDirty = value; }
-
 	const string&       getCurrentProject() const noexcept { return currentProject; }
 	const StringVector& getColorFiles()     const noexcept { return colorFiles;     }
 	bool getHasGameData() const noexcept { return hasGameData; }
@@ -252,9 +246,6 @@ protected:
 
 	/// Root config location for the current project; System when no project is selected.
 	ConfigSource configSource = ConfigSource::System;
-
-	/// True when the staged config needs a refresh to match edited data.
-	bool configDirty = false;
 
 	string
 		detectedConfigPath, /// Paths the daemon uses, as detected from its binary and launcher.

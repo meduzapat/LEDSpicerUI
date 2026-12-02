@@ -48,12 +48,9 @@ public:
 	void isValid()          const          override;
 	string createUniqueId() const noexcept override;
 
-	void setRotatorRunner(std::function<bool(const StringVector&, string&)> fn) noexcept { rotatorRunner = std::move(fn); }
-	void setTestLive(std::function<bool()> fn) noexcept { testLive = std::move(fn); }
-
 	/**
-	 * Re-evaluates the way-icon test affordance: the three modes, the live
-	 * test toggle, and whether the restrictor has any player mappings.
+	 * Re-evaluates the way-icon test affordance: available in interactive
+	 * mode whenever the restrictor has player mappings.
 	 */
 	void updateWaysTestState() noexcept;
 
@@ -110,11 +107,6 @@ protected:
 	Gtk::FlowBoxChild* selectedWay = nullptr;
 	/// Guards re-entrancy while a rotator run is in flight.
 	bool rotatorRunning = false;
-
-	/// Runs the rotator with positional args; true on a clean exit (set by MainWindow).
-	std::function<bool(const StringVector&, string&)> rotatorRunner;
-	/// True when a rotator test may run now: interactive, connected, fresh (set by MainWindow).
-	std::function<bool()> testLive;
 
 	DialogRestrictor(BaseObjectType* obj, const Glib::RefPtr<Gtk::Builder>& builder) noexcept;
 

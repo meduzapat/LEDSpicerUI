@@ -18,6 +18,8 @@ BuildRequires:  cmake
 BuildRequires:  pkgconf
 BuildRequires:  gtkmm30-devel >= 3.24
 BuildRequires:  tinyxml2-devel >= 6.0
+BuildRequires:  pkgconfig(systemd)
+BuildRequires:  pkgconfig(polkit-gobject-1)
 BuildRequires:  glib2-devel
 BuildRequires:  libxml2
 BuildRequires:  desktop-file-utils
@@ -54,6 +56,8 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/org.ledspicer.ui.desk
 %{_datadir}/icons/hicolor/scalable/apps/org.ledspicer.ui.svg
 %{_datadir}/icons/hicolor/256x256/apps/org.ledspicer.ui.png
 %{_datadir}/icons/hicolor/48x48/apps/org.ledspicer.ui.png
+%{_datadir}/polkit-1/rules.d/50-ledspicerui.rules
+%{_sysusersdir}/ledspicerui.conf
 
 %changelog
 * Fri Jul 10 2026 Patricio A. Rossi (MeduZa) <meduzapat@netscape.net> - 0.1.0-1

@@ -21,6 +21,7 @@
  */
 
 #include "Defaults.hpp"
+#include <sys/wait.h>
 
 using namespace LEDSpicerUI;
 
@@ -470,7 +471,7 @@ StringVector Defaults::explode(const string& text, const char delimiter, const s
 
 	size_t count = 0;
 	while (std::getline(ss, chunk, delimiter)) {
-		// If limit is 0 (no limit) or we haven't reached the limit yet
+		// Split while there is no limit (0) or it has not been reached yet.
 		if (not limit or count < limit - 1) {
 			trim(chunk);
 			result.push_back(chunk);
@@ -856,6 +857,58 @@ bool Defaults::runCommand(const string& command, string& output) {
 	catch (const Glib::Error&) {
 		return false;
 	}
+}
+
+bool Defaults::runCommandAsync(const StringVector& argv, string& output) {
+	Glib::Pid pid;
+	int outFd, errFd;
+	try {
+		Glib::spawn_async_with_pipes(
+			"",
+			std::vector<std::string>(argv.begin(), argv.end()),
+			Glib::SPAWN_SEARCH_PATH | Glib::SPAWN_DO_NOT_REAP_CHILD,
+			Glib::SlotSpawnChildSetup(),
+			&pid,
+			nullptr,
+			&outFd,
+			&errFd
+		);
+	}
+	catch (const Glib::Error& e) {
+		output = e.what();
+		return false;
+	}
+	bool done {false};
+	int status {0};
+	Glib::signal_child_watch().connect([&](Glib::Pid childPid, int childStatus) {
+		Glib::spawn_close_pid(childPid);
+		status = childStatus;
+		done   = true;
+	}, pid);
+	// No time limit: the command may be waiting on the user.
+	while (not waitUntil([&done] { return done; }, 1000));
+
+	// The child has exited: its pipes hold the whole (short) output.
+	output.clear();
+	for (const int fd : {outFd, errFd}) {
+		auto channel {Glib::IOChannel::create_from_fd(fd)};
+		channel->set_close_on_unref(true);
+		Glib::ustring text;
+		channel->read_to_end(text);
+		output += text.raw();
+	}
+	return WIFEXITED(status) and WEXITSTATUS(status) == 0;
+}
+
+bool Defaults::waitUntil(const std::function<bool()>& done, int timeoutMs) {
+	constexpr int POLL_MS {100};
+	auto context {Glib::MainContext::get_default()};
+	for (int waited {0}; waited < timeoutMs and not done(); waited += POLL_MS) {
+		while (context->pending())
+			context->iteration(false);
+		Glib::usleep(POLL_MS * 1000);
+	}
+	return done();
 }
 
 string Defaults::sanitizeFilename(const string& text, size_t maxLen) {

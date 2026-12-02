@@ -29,34 +29,39 @@ namespace LEDSpicerUI {
 /**
  * LEDSpicerUI::DaemonHandler
  *
- * Minimal link to the LEDSpicer daemon for live layout testing. connect()
- * stops any running daemon and launches ours against a caller-supplied test
- * configuration; disconnect() stops it. While connected, command() mimics the
- * emitter and sends daemon messages as UDP datagrams.
+ * Minimal link to the UI's test daemon. connect() launches it in the
+ * foreground (-f), so the spawned PID is the daemon's and its log arrives on
+ * pipes; disconnect() signals only that PID.
+ * While connected, command() mimics the emitter and sends daemon messages as
+ * UDP datagrams. Owned by TestSession.
  */
 class DaemonHandler {
 
 public:
 
-	static DaemonHandler& getInstance() noexcept { return instance; }
+	DaemonHandler()  = default;
+	~DaemonHandler() = default;
 
 	DaemonHandler(const DaemonHandler&)            = delete;
 	DaemonHandler& operator=(const DaemonHandler&) = delete;
 
 	/**
-	 * Stops any running daemon and launches ours with the test configuration.
+	 * Stops the previous test daemon and launches a new one; it is up once it
+	 * logs that it is running. Any other daemon must be stopped already.
 	 * @param configPath  test configuration to run (daemon -c).
 	 * @param projectsDir isolated projects base (daemon -J).
 	 * @param port        UDP port command() will address.
-	 * @return true once our daemon is up.
+	 * @throws Message with the cause when the test daemon does not come up.
 	 */
-	bool connect(const string& configPath, const string& projectsDir, const string& port) noexcept;
+	void connect(const string& configPath, const string& projectsDir, const string& port);
 
 	/**
-	 * Stops our daemon.
-	 * @return true once nothing is running, false on timeout.
+	 * Stops the test daemon: SIGTERM, then SIGKILL if it outlives STOP_TIMEOUT_MS.
+	 * @return false if it had to be killed.
 	 */
 	bool disconnect() noexcept;
+
+	bool isConnected() const noexcept { return pid != 0; }
 
 	/// Daemon command types. Values mirror the daemon's Message::Types enum.
 	enum class Command : uint8_t {
@@ -69,47 +74,55 @@ public:
 	 */
 	bool command(Command type, std::initializer_list<string> fields) noexcept;
 
-	/**
-	 * Installs the readiness gate: command() sends only when it returns true,
-	 * letting the owner refuse testing while offline and refresh a stale daemon
-	 * first.
-	 * @param gate predicate consulted before each send.
-	 */
-	void setReadyGate(std::function<bool()> gate) noexcept { readyGate = std::move(gate); }
+	/// The test daemon ended on its own; carries the reason.
+	sigc::signal<void(const string&)>& signalExited() noexcept { return exited; }
 
 private:
 
-	/// Readiness gate consulted by command() before each send; installed by the owner.
-	std::function<bool()> readyGate;
+	/// Budget, in ms, while waiting for the daemon to start or stop.
+	static constexpr int
+		START_TIMEOUT_MS = 5000,
+		STOP_TIMEOUT_MS  = 5000;
 
-	/// Budget and step, in ms, while waiting for the daemon to start or stop.
-	static constexpr int START_TIMEOUT_MS = 5000;
-	static constexpr int STOP_TIMEOUT_MS  = 5000;
-	static constexpr int POLL_MS          = 100;
+	/// Logged by the daemon once its devices and socket are up.
+	inline static const string READY_LINE {"LEDSpicer Running"};
 
-	DaemonHandler()  = default;
-	~DaemonHandler() = default;
+	/// The test daemon's PID, 0 when none.
+	Glib::Pid pid {0};
+
+	Glib::RefPtr<Glib::IOChannel>
+		out,
+		err;
+
+	sigc::connection
+		childWatch,
+		outWatch,
+		errWatch;
+
+	/// Datagram target, built at connect.
+	Glib::RefPtr<Gio::Socket>             socket;
+	Glib::RefPtr<Gio::InetSocketAddress> address;
+
+	/// Last line the daemon wrote to stderr; its fatal error when it dies.
+	string lastError;
+
+	/// Exit reason, kept until the next launch.
+	string exitReason;
+
+	bool
+		ready    = false,
+		/// connect() or disconnect() is waiting: the exit is theirs to report.
+		handling = false;
+
+	sigc::signal<void(const string&)> exited;
 
 	/**
-	 * Polls done() up to timeoutMs, pumping the UI so the busy spinner animates.
-	 * @return done()'s final value.
+	 * Reads the available lines from a daemon pipe.
+	 * @return false once the pipe is closed.
 	 */
-	bool waitUntil(const std::function<bool()>& done, int timeoutMs) const noexcept;
+	bool onOutput(Glib::IOCondition condition, bool isErr) noexcept;
 
-	/**
-	 * @return true if a daemon process is running.
-	 */
-	bool isRunning() const noexcept;
-
-	/**
-	 * @return the daemon process name, derived from the binary path.
-	 */
-	static string processName() noexcept;
-
-	static DaemonHandler instance;
-
-	/// Daemon UDP port, set at connect and used by command().
-	string port {DEFAULT_PORT};
+	void onChildExit(Glib::Pid childPid, int status) noexcept;
 };
 
 } // namespace

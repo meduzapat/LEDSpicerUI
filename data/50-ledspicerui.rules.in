@@ -1,0 +1,9 @@
+// LEDSpicerUI: lets members of the @DAEMON_MANAGER_GROUP@ group start and stop the LEDSpicer daemon unit,
+// so the UI can free the hardware for testing and give it back. Grants nothing else.
+polkit.addRule(function(action, subject) {
+	if (action.id == "org.freedesktop.systemd1.manage-units" &&
+		action.lookup("unit") == "ledspicerd.service" &&
+		(action.lookup("verb") == "start" || action.lookup("verb") == "stop") &&
+		subject.isInGroup("@DAEMON_MANAGER_GROUP@"))
+		return polkit.Result.YES;
+});

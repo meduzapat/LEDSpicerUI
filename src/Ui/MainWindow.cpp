@@ -105,7 +105,7 @@ MainWindow::MainWindow(BaseObjectType* obj, Glib::RefPtr<Gtk::Builder> const &bu
 
 	// Refresh on close because settings has no Apply.
 	DialogSettings::getInstance()->onClose([this]() {
-		syncSandbox();
+		TestSession::getInstance().setAvailable(Settings::get().isInteractive());
 		updateDaemonControls();
 		/*
 		 * A daemon change retargeted the paths: reload the project from the new
@@ -125,17 +125,12 @@ MainWindow::MainWindow(BaseObjectType* obj, Glib::RefPtr<Gtk::Builder> const &bu
 	CollectionHandler::getInstance(COLLECTION_RESTRICTORS)->onChange(staleDaemon);
 	inputPortNumber->signal_changed().connect(staleDaemon);
 
-	// command() asks this before every send; we refresh a stale daemon first.
-	DaemonHandler::getInstance().setReadyGate([this]() { return ensureDaemonReady(); });
-
-	// Rotator test reuses the readiness gate.
-	DialogRestrictor::getInstance()->setRotatorRunner(
-		[this](const StringVector& args, string& output) { return runRotatorTest(args, output); }
+	// The test session owns the state; the toggle, layout and busy window mirror it.
+	auto& session {TestSession::getInstance()};
+	session.initialize([this]() { return packLedspicerConfig(); }, devices, restrictors, groups);
+	testStateConnection = session.signalStateChanged().connect(
+		sigc::mem_fun(*this, &MainWindow::onTestStateChanged)
 	);
-	// runRotatorTest refreshes a stale config, so gate only on interactive + connected.
-	DialogRestrictor::getInstance()->setTestLive([this]() {
-		return Settings::get().isInteractive() and toggleConnect->get_active();
-	});
 
 	// Top directory information.
 	Gtk::HeaderBar* header;
@@ -274,7 +269,7 @@ MainWindow::MainWindow(BaseObjectType* obj, Glib::RefPtr<Gtk::Builder> const &bu
 		if (not defaultProject.empty())
 			openProject(defaultProject);
 		// Settings are loaded now: build the test sandbox.
-		syncSandbox();
+		TestSession::getInstance().setAvailable(Settings::get().isInteractive());
 		updateDaemonControls();
 		Defaults::setIgnoreChanges(false);
 	});
@@ -282,8 +277,9 @@ MainWindow::MainWindow(BaseObjectType* obj, Glib::RefPtr<Gtk::Builder> const &bu
 
 MainWindow::~MainWindow() {
 
-	// Stop the test daemon we own; the sandbox member wipes its files on destruction.
-	DaemonHandler::getInstance().disconnect();
+	// Stop the test daemon and wipe the sandbox; the window is going away and no longer mirrors the session.
+	testStateConnection.disconnect();
+	TestSession::getInstance().setAvailable(false);
 
 	Geometry::get().terminate();
 
@@ -502,12 +498,8 @@ void MainWindow::openProject(const string& name, bool portable) {
 		btnImportConfig->set_sensitive(true);
 	}
 
-	// Drop any previous test connection; this project's config is built on connect.
-	DaemonHandler::getInstance().disconnect();
-	layout.setTesting(false);
-	ignoreConnectToggle = true;
-	toggleConnect->set_active(false);
-	ignoreConnectToggle = false;
+	// Drop any previous test session; this project's config is built on connect.
+	TestSession::getInstance().stop();
 	updateDaemonControls();
 	applyWritability();
 
@@ -551,158 +543,33 @@ void MainWindow::applyWritability() noexcept {
 void MainWindow::onConnectToggled() {
 	if (ignoreConnectToggle)
 		return;
-	if (toggleConnect->get_active()) {
-		if (not connectDaemon()) {
-			// Connection failed: revert the toggle without re-entering.
-			ignoreConnectToggle = true;
-			toggleConnect->set_active(false);
-			ignoreConnectToggle = false;
-		}
-	}
-	else {
-		showBusy("Stopping…");
-		DaemonHandler::getInstance().disconnect();
-		layout.setTesting(false);
-		hideBusy();
-		StatusBar::getInstance().push("Test mode off", StatusBar::Severity::Info);
-	}
+	auto& session {TestSession::getInstance()};
+	if (toggleConnect->get_active())
+		session.start();
+	else
+		session.stop();
 }
 
-void MainWindow::syncSandbox() noexcept {
-	const bool want {Settings::get().isInteractive()};
-	if (want == static_cast<bool>(sandbox))
-		return;
-	if (want) {
-		try {
-			sandbox = std::make_unique<DaemonSandbox>();
-		}
-		catch (Message& e) {
-			StatusBar::getInstance().push(
-				"Could not prepare the test sandbox: " + e.takeMessage(),
-				StatusBar::Severity::Warning
-			);
-		}
-		return;
-	}
-	// Leaving interactive mode: drop any live test daemon, then the sandbox.
-	if (toggleConnect->get_active()) {
-		DaemonHandler::getInstance().disconnect();
+void MainWindow::onTestStateChanged(TestSession::State state) noexcept {
+	switch (state) {
+	case TestSession::State::Starting:
+		// Pause consumers before anything pumps the loop.
 		layout.setTesting(false);
+		showBusy("Connecting…");
+		return;
+	case TestSession::State::Stopping:
+		showBusy("Stopping…");
+		return;
+	default:
+		const bool live {state == TestSession::State::Live};
+		hideBusy();
+		layout.setTesting(live);
+		if (toggleConnect->get_active() == live)
+			return;
 		ignoreConnectToggle = true;
-		toggleConnect->set_active(false);
+		toggleConnect->set_active(live);
 		ignoreConnectToggle = false;
 	}
-	sandbox.reset();
-}
-
-bool MainWindow::launchDaemon() {
-	// Always stage the shared sandbox config; both zones read it.
-	sandbox->regenerate(packLedspicerConfig(), devices, restrictors, groups);
-	// Daemon zone: ledspicerd runs only when there are devices to drive.
-	if (CollectionHandler::getInstance(COLLECTION_DEVICES)->getSize() == 0)
-		return true;
-	return DaemonHandler::getInstance().connect(
-		sandbox->getConfigPath(), sandbox->getProjectsDir(), inputPortNumber->get_text()
-	);
-}
-
-bool MainWindow::connectDaemon() noexcept {
-	if (not sandbox)
-		return false;
-	const bool daemon {CollectionHandler::getInstance(COLLECTION_DEVICES)->getSize() > 0};
-	showBusy(daemon ? "Connecting…" : "Staging…");
-	bool ok {false};
-	string error;
-	try {
-		ok = launchDaemon();
-	}
-	catch (Message& e) {
-		error = e.takeMessage();
-	}
-	hideBusy();
-	if (ok) {
-		Settings::get().setConfigDirty(false);
-		// Layout consumers only make sense against a live daemon.
-		if (daemon)
-			layout.setTesting(true);
-		StatusBar::getInstance().push(
-			daemon ? "Daemon connected" : "Test mode ready",
-			StatusBar::Severity::Success
-		);
-		return true;
-	}
-	StatusBar::getInstance().push(
-		error.empty()
-			? "Could not connect to the daemon. Another daemon may be running, the "
-			  "hardware may be missing, or the settings may be invalid."
-			: "Cannot connect: " + error,
-		StatusBar::Severity::Error
-	);
-	return false;
-}
-
-bool MainWindow::ensureDaemonReady() noexcept {
-	// No live daemon: consumers stay asleep, the command is dropped.
-	if (not toggleConnect->get_active())
-		return false;
-	// Live, but the base configuration drifted: redeploy it and cancel this test
-	// (the tile was paused mid-fire); the user reactivates to test the fresh daemon.
-	if (Settings::get().isConfigDirty()) {
-		reconnectDaemon();
-		return false;
-	}
-	return true;
-}
-
-bool MainWindow::reconnectDaemon() noexcept {
-	if (not sandbox)
-		return false;
-	// Pause consumers before anything pumps the loop: closing the active tile and
-	// cancelling its timers means no command can fire to re-enter this refresh.
-	layout.setTesting(false);
-	showBusy("Refreshing…");
-	bool ok {false};
-	string error;
-	try {
-		ok = launchDaemon();
-	}
-	catch (Message& e) {
-		error = e.takeMessage();
-	}
-	hideBusy();
-	if (ok) {
-		Settings::get().setConfigDirty(false);
-		// Resume consumers only when a daemon is actually live (devices present).
-		if (CollectionHandler::getInstance(COLLECTION_DEVICES)->getSize() > 0)
-			layout.setTesting(true);
-		return true;
-	}
-	// Could not refresh: stay paused, drop the link and reflect it on the toggle.
-	ignoreConnectToggle = true;
-	toggleConnect->set_active(false);
-	ignoreConnectToggle = false;
-	StatusBar::getInstance().push(
-		error.empty() ? "Daemon refresh failed." : "Daemon refresh failed: " + error,
-		StatusBar::Severity::Warning
-	);
-	return false;
-}
-
-bool MainWindow::runRotatorTest(const StringVector& positional, string& output) noexcept {
-	if (not ensureDaemonReady())
-		return false;
-	const string rotator {
-		(std::filesystem::path(Settings::get().getBinaryPath()).parent_path() / ROTATOR_BINARY).string()
-	};
-	if (not std::filesystem::exists(rotator)) {
-		output = "Rotator binary not found next to the daemon.";
-		return false;
-	}
-	return Defaults::runCommand(
-		Glib::shell_quote(rotator) + " -c " + Glib::shell_quote(sandbox->getConfigPath())
-			+ " " + Defaults::implode(positional, ' '),
-		output
-	);
 }
 
 void MainWindow::showBusy(const Glib::ustring& text) noexcept {
@@ -719,41 +586,25 @@ void MainWindow::hideBusy() noexcept {
 }
 
 void MainWindow::updateDaemonControls() noexcept {
-	// Daemon zone needs devices + port; restrictor zone needs only restrictors.
-	// Enabled in interactive mode when either zone has data.
-	const bool
-		hasDevices {CollectionHandler::getInstance(COLLECTION_DEVICES)->getSize() > 0},
-		hasRestrictors {CollectionHandler::getInstance(COLLECTION_RESTRICTORS)->getSize() > 0},
-		portOk {not inputPortNumber->get_text().empty()};
+	// The daemon needs the sandbox (interactive mode), devices to drive and a port.
 	const bool eligible {
-		Settings::get().isInteractive()
-		and ((hasDevices and portOk) or hasRestrictors)
+		TestSession::getInstance().isAvailable()
+		and CollectionHandler::getInstance(COLLECTION_DEVICES)->getSize() > 0
+		and not inputPortNumber->get_text().empty()
 	};
 	// Hidden without a daemon binary; visible otherwise, enabled only when a test can run.
 	toggleConnect->set_visible(Settings::get().hasBinary());
 	toggleConnect->set_sensitive(eligible);
 
 	// A live test session whose project drifted out of eligibility must drop.
-	if (not eligible and toggleConnect->get_active()) {
-		DaemonHandler::getInstance().disconnect();
-		layout.setTesting(false);
-		ignoreConnectToggle = true;
-		toggleConnect->set_active(false);
-		ignoreConnectToggle = false;
-		StatusBar::getInstance().push("Test mode off", StatusBar::Severity::Info);
-	}
+	if (not eligible)
+		TestSession::getInstance().stop();
 }
 
 void MainWindow::onDaemonConfigChanged() noexcept {
 	// Element/port changes re-evaluate the toggle; data drift stales a live daemon.
 	updateDaemonControls();
-	if (toggleConnect->get_active() and not Settings::get().isConfigDirty()) {
-		Settings::get().setConfigDirty(true);
-		StatusBar::getInstance().push(
-			"Base configuration changed — it will refresh on your next test.",
-			StatusBar::Severity::Info
-		);
-	}
+	TestSession::getInstance().markStale();
 }
 
 void MainWindow::readConfigFile(const string& dataFilePath, bool wipe, uint8_t importFlags) {

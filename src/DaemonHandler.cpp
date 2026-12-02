@@ -22,68 +22,138 @@
 
 #include "DaemonHandler.hpp"
 #include "config/Settings.hpp"
+#include "Ui/Message.hpp"
+#include <sys/wait.h>
 
 using namespace LEDSpicerUI;
 using namespace LEDSpicerUI::Constants;
 using LEDSpicerUI::Config::Settings;
+using LEDSpicerUI::Ui::Message;
 
-DaemonHandler DaemonHandler::instance;
+void DaemonHandler::connect(const string& configPath, const string& projectsDir, const string& port) {
 
-bool DaemonHandler::connect(
-	const string& configPath,
-	const string& projectsDir,
-	const string& port
-) noexcept {
-	// Always start from a clean slate; bail if a daemon refuses to stop.
-	if (not disconnect())
-		return false;
+	disconnect();
 
-	this->port = port;
-	const string& binary {Settings::get().getBinaryPath()};
+	const int portNumber {std::atoi(port.c_str())};
+	if (portNumber <= 0 or portNumber > 65535)
+		throw Message("Invalid port " + port);
+
+	int outFd, errFd;
 	try {
-		Glib::spawn_async(
+		Glib::spawn_async_with_pipes(
 			"",
-			std::vector<std::string>{binary, "-c", configPath, "-J", projectsDir},
-			Glib::SPAWN_SEARCH_PATH
+			std::vector<std::string>{Settings::get().getBinaryPath(), "-c", configPath, "-J", projectsDir, "-f"},
+			Glib::SPAWN_SEARCH_PATH | Glib::SPAWN_DO_NOT_REAP_CHILD,
+			Glib::SlotSpawnChildSetup(),
+			&pid,
+			nullptr,
+			&outFd,
+			&errFd
 		);
+	}
+	catch (const Glib::Error& e) {
+		throw Message("Cannot launch the daemon: " + string(e.what()));
+	}
+
+	ready = false;
+	lastError.clear();
+	exitReason.clear();
+	childWatch = Glib::signal_child_watch().connect(sigc::mem_fun(*this, &DaemonHandler::onChildExit), pid);
+	out = Glib::IOChannel::create_from_fd(outFd);
+	err = Glib::IOChannel::create_from_fd(errFd);
+	for (auto& channel : {out, err}) {
+		channel->set_close_on_unref(true);
+		channel->set_flags(Glib::IO_FLAG_NONBLOCK);
+	}
+	outWatch = Glib::signal_io().connect(
+		[this](Glib::IOCondition condition) { return onOutput(condition, false); },
+		out,
+		Glib::IO_IN | Glib::IO_HUP
+	);
+	errWatch = Glib::signal_io().connect(
+		[this](Glib::IOCondition condition) { return onOutput(condition, true); },
+		err,
+		Glib::IO_IN | Glib::IO_HUP
+	);
+
+	handling = true;
+	const bool up {Defaults::waitUntil([this] { return ready or not pid; }, START_TIMEOUT_MS)};
+	handling = false;
+	if (not pid)
+		throw Message("The daemon exited: " + exitReason);
+	if (not up) {
+		disconnect();
+		throw Message("The daemon did not report running within " + std::to_string(START_TIMEOUT_MS / 1000) + " s");
+	}
+
+	socket  = Gio::Socket::create(Gio::SOCKET_FAMILY_IPV4, Gio::SOCKET_TYPE_DATAGRAM, Gio::SOCKET_PROTOCOL_UDP);
+	address = Gio::InetSocketAddress::create(
+		Gio::InetAddress::create_loopback(Gio::SOCKET_FAMILY_IPV4),
+		static_cast<uint16_t>(portNumber)
+	);
+}
+
+bool DaemonHandler::disconnect() noexcept {
+	socket.reset();
+	address.reset();
+	if (not pid)
+		return true;
+	handling = true;
+	kill(pid, SIGTERM);
+	const bool graceful {Defaults::waitUntil([this] { return not pid; }, STOP_TIMEOUT_MS)};
+	if (not graceful) {
+		kill(pid, SIGKILL);
+		Defaults::waitUntil([this] { return not pid; }, STOP_TIMEOUT_MS);
+	}
+	handling = false;
+	return graceful;
+}
+
+bool DaemonHandler::onOutput(Glib::IOCondition condition, bool isErr) noexcept {
+	auto& channel {isErr ? err : out};
+	Glib::ustring line;
+	try {
+		while (channel->read_line(line) == Glib::IO_STATUS_NORMAL) {
+			string text {line.raw()};
+			Defaults::trim(text);
+			if (isErr and not text.empty())
+				lastError = text;
+			else if (text == READY_LINE)
+				ready = true;
+		}
 	}
 	catch (const Glib::Error&) {
 		return false;
 	}
-
-	// Wait for it to come up before reporting success.
-	return waitUntil([this] { return isRunning(); }, START_TIMEOUT_MS);
+	return not (condition & Glib::IO_HUP);
 }
 
-bool DaemonHandler::disconnect() noexcept {
-	// Nothing to stop: skip killall (and its "no process found" stderr).
-	if (not isRunning())
-		return true;
-	Defaults::runCommand("killall -15 " + Glib::shell_quote(processName()));
-	return waitUntil([this] { return not isRunning(); }, STOP_TIMEOUT_MS);
-}
+void DaemonHandler::onChildExit(Glib::Pid childPid, int status) noexcept {
+	Glib::spawn_close_pid(childPid);
+	pid = 0;
+	// Collect what the daemon wrote before it died.
+	onOutput(Glib::IO_IN, false);
+	onOutput(Glib::IO_IN, true);
+	outWatch.disconnect();
+	errWatch.disconnect();
+	out.reset();
+	err.reset();
+	socket.reset();
+	address.reset();
 
-bool DaemonHandler::isRunning() const noexcept {
-	return Defaults::runCommand("pidof " + Glib::shell_quote(processName()));
-}
+	if (not lastError.empty())
+		exitReason = lastError;
+	else if (WIFSIGNALED(status))
+		exitReason = "killed by signal " + std::to_string(WTERMSIG(status));
+	else
+		exitReason = "exit code " + std::to_string(WEXITSTATUS(status));
 
-bool DaemonHandler::waitUntil(const std::function<bool()>& done, int timeoutMs) const noexcept {
-	auto context {Glib::MainContext::get_default()};
-	for (int waited {0}; waited < timeoutMs and not done(); waited += POLL_MS) {
-		while (context->pending())   // keep the busy spinner animating
-			context->iteration(false);
-		Glib::usleep(POLL_MS * 1000);
-	}
-	return done();
+	if (not handling)
+		exited.emit(exitReason);
 }
 
 bool DaemonHandler::command(Command type, std::initializer_list<string> fields) noexcept {
-	// The owner gates testing: offline drops the command, stale refreshes first.
-	if (not readyGate())
-		return false;
-
-	const int portNumber {std::atoi(port.c_str())};
-	if (portNumber <= 0 or portNumber > 65535)
+	if (not socket)
 		return false;
 
 	// Wire format mirrors the daemon's Message::toString(): data fields, then
@@ -95,24 +165,10 @@ bool DaemonHandler::command(Command type, std::initializer_list<string> fields) 
 	const string payload {ss.str()};
 
 	try {
-		auto socket {Gio::Socket::create(
-			Gio::SOCKET_FAMILY_IPV4,
-			Gio::SOCKET_TYPE_DATAGRAM,
-			Gio::SOCKET_PROTOCOL_UDP
-		)};
-		auto address {Gio::InetSocketAddress::create(
-			Gio::InetAddress::create_loopback(Gio::SOCKET_FAMILY_IPV4),
-			static_cast<uint16_t>(portNumber)
-		)};
 		socket->send_to(address, payload.data(), payload.size());
 	}
 	catch (const Glib::Error&) {
 		return false;
 	}
 	return true;
-}
-
-string DaemonHandler::processName() noexcept {
-	const string& binary {Settings::get().getBinaryPath()};
-	return binary.empty() ? DAEMON_BINARY : Glib::path_get_basename(binary);
 }

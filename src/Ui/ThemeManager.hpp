@@ -47,7 +47,7 @@ namespace LEDSpicerUI::Ui {
  * plus its CSS in one of two layouts, auto-detected at scan time:
  *   dual   — dark/theme.css and light/theme.css; the variant is picked per style.
  *   single — a lone theme.css beside metadata.xml, applied to every style.
- * Any extra assets (images, data) are the theme author's concern, not ours.
+ * Extra assets (images, data) are left to the theme author.
  *
  * CSS is loaded in two layers:
  *   1. style-base.css    from the GResource bundle at APPLICATION   priority

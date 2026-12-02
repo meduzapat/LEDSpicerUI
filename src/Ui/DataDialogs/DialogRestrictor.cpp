@@ -22,6 +22,7 @@
 
 #include "DialogRestrictor.hpp"
 #include "config/Settings.hpp"
+#include "TestSession.hpp"
 
 using namespace LEDSpicerUI::Ui::DataDialogs;
 using LEDSpicerUI::Defaults;
@@ -341,8 +342,7 @@ void DialogRestrictor::onSelected() noexcept {
 
 void DialogRestrictor::updateWaysTestState() noexcept {
 	const bool live {
-		Config::Settings::get().isInteractive()
-		and testLive and testLive()
+		TestSession::getInstance().isAvailable()
 		and DialogRestrictorMap::getInstance()->getSize() > 0
 	};
 	selectedWay = nullptr;
@@ -389,9 +389,6 @@ void DialogRestrictor::onWayActivated(Gtk::FlowBoxChild* child) noexcept {
 	flowboxWays->select_child(*child);
 	selectedWay = child;
 
-	if (not rotatorRunner)
-		return;
-
 	// Resolve the toggled way from its icon.
 	Defaults::Ways way {Defaults::Ways::invalid};
 	for (const auto& [w, icon] : waysIcons)
@@ -414,7 +411,7 @@ void DialogRestrictor::onWayActivated(Gtk::FlowBoxChild* child) noexcept {
 
 	rotatorRunning = true;
 	string output;
-	const bool ok {rotatorRunner(buildRotatorArgs(mappings, way), output)};
+	const bool ok {TestSession::getInstance().runRotator(buildRotatorArgs(mappings, way), output)};
 	rotatorRunning = false;
 
 	if (ok) {

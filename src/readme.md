@@ -31,10 +31,14 @@ Dependencies (Debian/Ubuntu package names):
 
 ```
 build-essential cmake libgtkmm-3.0-dev libtinyxml2-dev libglib2.0-bin libxml2-utils
+systemd-dev libpolkit-gobject-1-dev
 ```
 
 `libgtest-dev` is additionally required to build the tests. `libglib2.0-bin`
-(`glib-compile-resources`) and `libxml2-utils` (`xmllint`) are build-only.
+(`glib-compile-resources`), `libxml2-utils` (`xmllint`), `systemd-dev` and
+`libpolkit-gobject-1-dev` are build-only. The last two only supply the
+`pkg-config` paths for the daemon-control files below; without them the build
+still succeeds and those files are not installed.
 
 ```sh
 cmake -S . -B build/release                       # defaults to Release (-O3 -DNDEBUG)
@@ -52,6 +56,29 @@ cmake --preset debug && cmake --build build/debug -j
 
 Desktop integration is off by default. Pass `-DINSTALL_DESKTOP_ENTRY=ON` to
 install a `.desktop` launcher and icon (desktop environments only).
+
+### Daemon control
+
+Test mode stops a running `ledspicerd.service` and starts it again afterwards.
+A regular user needs polkit authorization for that, so `cmake --install`
+ships two inert files:
+
+| File | Installed to | Purpose |
+|---|---|---|
+| `50-ledspicerui.rules` | `polkit-gobject-1` prefix + `/share/polkit-1/rules.d` | members of the `ledspicer` group may start/stop `ledspicerd.service` |
+| `ledspicerui.conf` | `systemd` `sysusersdir` | declares the `ledspicer` group |
+
+Both paths come from `pkg-config`; override them with `-DPOLKIT_RULES_DIR=` and
+`-DSYSUSERS_DIR=`. The configure summary prints the paths in use. Nothing is
+enabled by installing; after the first install:
+
+```sh
+sudo systemd-sysusers                 # creates the ledspicer group
+sudo usermod -aG ledspicer "$USER"    # then log in again
+```
+
+A daemon launched manually (not by systemd) needs neither: the UI stops it with
+SIGTERM and relaunches it with the same command line.
 
 Tests build only when GoogleTest is found — see [tests/readme.md](../tests/readme.md).
 

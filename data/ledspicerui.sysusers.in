@@ -1,0 +1,2 @@
+# LEDSpicerUI: members may start and stop ledspicerd.service (see 50-ledspicerui.rules).
+g @DAEMON_MANAGER_GROUP@ -

@@ -108,11 +108,13 @@ Release is all that's needed: the webhook makes COPR clone the tag, find
 ```bash
 # Debian / Ubuntu
 sudo apt-get install build-essential cmake pkg-config \
-    libgtkmm-3.0-dev libtinyxml2-dev libglib2.0-bin libxml2-utils
+    libgtkmm-3.0-dev libtinyxml2-dev libglib2.0-bin libxml2-utils \
+    systemd-dev libpolkit-gobject-1-dev
 # Fedora
-sudo dnf install gcc-c++ cmake pkgconf gtkmm30-devel tinyxml2-devel glib2-devel libxml2
+sudo dnf install gcc-c++ cmake pkgconf gtkmm30-devel tinyxml2-devel glib2-devel libxml2 \
+    systemd-devel polkit-devel
 # Arch
-sudo pacman -S --needed base-devel cmake gtkmm3 tinyxml2 glib2 libxml2
+sudo pacman -S --needed base-devel cmake gtkmm3 tinyxml2 glib2 libxml2 systemd polkit
 ```
 
 ### PPA / Launchpad

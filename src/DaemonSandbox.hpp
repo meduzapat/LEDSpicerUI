@@ -41,7 +41,7 @@ public:
 	 * Builds the isolated tree and writes the empty test profile.
 	 * @throws Message on failure.
 	 */
-	DaemonSandbox() : sandboxDir(Glib::build_filename(Glib::get_tmp_dir(), TEST_SANDBOX_DIR)) {}
+	DaemonSandbox() : sandboxDir(getDir()) {}
 
 	~DaemonSandbox();
 
@@ -77,6 +77,11 @@ public:
 		const Ui::Storage::BoxButtonCollection& restrictors,
 		const Ui::Storage::BoxButtonCollection& groups
 	) const;
+
+	/**
+	 * @return the sandbox base: per user and private, under the runtime dir.
+	 */
+	static string getDir() noexcept { return Glib::build_filename(Glib::get_user_runtime_dir(), TEST_SANDBOX_DIR); }
 
 	/**
 	 * @return the path to the temp ledspicer.conf file in the sandbox.

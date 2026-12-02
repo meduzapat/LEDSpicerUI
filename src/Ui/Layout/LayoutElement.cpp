@@ -260,7 +260,7 @@ void LayoutElement::clearCell(uint16_t firstPhysicalIdx) noexcept {
 
 bool LayoutElement::lightTarget(Storage::Element* target, const string& colorName) noexcept {
 	const bool useGroup {target->isSet(STRIPSIZE) or target->getProperties().isSet(PROP_STRIP_UID)};
-	return DaemonHandler::getInstance().command(
+	return TestSession::getInstance().send(
 		useGroup ? DaemonHandler::Command::SetGroup : DaemonHandler::Command::SetElement,
 		{target->getPrimaryValue(), colorName, FILTER_NORMAL}
 	);
@@ -268,7 +268,7 @@ bool LayoutElement::lightTarget(Storage::Element* target, const string& colorNam
 
 bool LayoutElement::clearTarget(Storage::Element* target) noexcept {
 	const bool useGroup {target->isSet(STRIPSIZE) or target->getProperties().isSet(PROP_STRIP_UID)};
-	return DaemonHandler::getInstance().command(
+	return TestSession::getInstance().send(
 		useGroup ? DaemonHandler::Command::ClearGroup : DaemonHandler::Command::ClearElement,
 		{target->getPrimaryValue()}
 	);
