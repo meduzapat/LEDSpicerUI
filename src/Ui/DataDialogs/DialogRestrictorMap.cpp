@@ -78,24 +78,45 @@ void DialogRestrictorMap::isValid() const {
 			throw Message("That player - joystick combination is already in use.");
 		}
 	}
+
+	// A missing or invalid interface on multi-controller hardware was healed, see retrieveData().
+	if (action == Actions::LOAD and Defaults::isMulti(comboBoxRestrictors->get_active_id())) {
+		const string
+			stored {currentData->getValue(RESTRICTOR_INTERFACE)},
+			healed {interface->get_active_id()};
+		if (stored != healed)
+			Message::collect(
+				"Restrictor map '" + currentData->createPrettyName() + "' in " + ownerData->createPrettyName() + ": "
+				+ (stored.empty() ? "missing interface" : "interface " + stored + " is invalid") + ", set to " + healed
+			);
+	}
 }
 
 void DialogRestrictorMap::storeData() noexcept {
 
 	currentData->setValue(PLAYER,   player->get_active_id());
 	currentData->setValue(JOYSTICK, joystick->get_active_id());
-	// This is only necessary for multi hardware.
-	if (Defaults::isMulti(comboBoxRestrictors->get_active_id())) {
+	// Single-controller hardware ignores the interface.
+	if (Defaults::isMulti(comboBoxRestrictors->get_active_id()))
 		currentData->setValue(RESTRICTOR_INTERFACE, interface->get_active_id());
-	}
 }
 
 void DialogRestrictorMap::retrieveData() noexcept {
 	player->set_active_id(currentData->getValue(PLAYER));
 	joystick->set_active_id(currentData->getValue(JOYSTICK));
-	if (Defaults::isMulti(comboBoxRestrictors->get_active_id())) {
-		interface->set_active_id(currentData->getValue(RESTRICTOR_INTERFACE));
-	}
+	const string name(comboBoxRestrictors->get_active_id());
+	if (not Defaults::isMulti(name))
+		return;
+	const string& stored {currentData->getValue(RESTRICTOR_INTERFACE)};
+	if (not stored.empty() and interface->set_active_id(stored))
+		return;
+	// Missing or invalid interface: the player number is the usual wiring, otherwise the first free one.
+	const uint8_t interfaces {Defaults::restrictorsInfo.at(name).interfaces};
+	const string& playerId {currentData->getValue(PLAYER)};
+	if (Defaults::isBetween(playerId, 1, interfaces) and not isInterfaceUsed(playerId))
+		interface->set_active_id(playerId);
+	else
+		Defaults::selectFirstAvailableId(interface, interfaces, [this](const string& id) { return isInterfaceUsed(id); });
 }
 
 string DialogRestrictorMap::createUniqueId() const noexcept {
@@ -123,17 +144,18 @@ void DialogRestrictorMap::populateInterfacesCombobox() noexcept {
 	Defaults::populateComboBoxWithIds(
 		liststoreRestrictorMapId,
 		Defaults::restrictorsInfo.at(name).interfaces,
-		[&](const string& id) {
-			for (const auto& i : *items) {
-				if (i->getData()->getValue(RESTRICTOR_INTERFACE) == id)
-					return true;
-			}
-			return false;
-		},
+		[this](const string& id) { return isInterfaceUsed(id); },
 		"Select Interface",
 		"Interface #"
 	);
 	interface->set_active(0);
+}
+
+bool DialogRestrictorMap::isInterfaceUsed(const string& id) const noexcept {
+	for (const auto& i : *items)
+		if (i->getData()->getValue(RESTRICTOR_INTERFACE) == id)
+			return true;
+	return false;
 }
 
 void DialogRestrictorMap::trimToInterfaces(uint8_t maxInterfaces) noexcept {

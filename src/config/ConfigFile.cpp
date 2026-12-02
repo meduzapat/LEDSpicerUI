@@ -192,7 +192,7 @@ string ConfigFile::processRestrictorMaps(tinyxml2::XMLElement* restrictorNode, c
 
 		Values mapAttr {processNode(mapNode)};
 		try {
-			checkAttributes({PLAYER, JOYSTICK, RESTRICTOR_INTERFACE}, mapAttr, "restrictor map");
+			checkAttributes({PLAYER, JOYSTICK}, mapAttr, "restrictor map");
 		}
 		catch (Message& e) {
 			errors += '\n' + e.takeMessage();
