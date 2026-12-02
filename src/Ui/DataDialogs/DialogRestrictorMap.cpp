@@ -79,13 +79,16 @@ void DialogRestrictorMap::isValid() const {
 		}
 	}
 
-	// A missing interface was healed: 1 on single-controller hardware, see retrieveData() otherwise.
-	if (action == Actions::LOAD and not currentData->isSet(RESTRICTOR_INTERFACE)) {
-		const string healed {Defaults::isMulti(comboBoxRestrictors->get_active_id()) ? interface->get_active_id() : "1"};
-		Message::collect(
-			"Restrictor map '" + currentData->createPrettyName() + "' in " + ownerData->createPrettyName()
-			+ ": missing interface, set to " + healed
-		);
+	// A missing or invalid interface on multi-controller hardware was healed, see retrieveData().
+	if (action == Actions::LOAD and Defaults::isMulti(comboBoxRestrictors->get_active_id())) {
+		const string
+			stored {currentData->getValue(RESTRICTOR_INTERFACE)},
+			healed {interface->get_active_id()};
+		if (stored != healed)
+			Message::collect(
+				"Restrictor map '" + currentData->createPrettyName() + "' in " + ownerData->createPrettyName() + ": "
+				+ (stored.empty() ? "missing interface" : "interface " + stored + " is invalid") + ", set to " + healed
+			);
 	}
 }
 
@@ -93,7 +96,7 @@ void DialogRestrictorMap::storeData() noexcept {
 
 	currentData->setValue(PLAYER,   player->get_active_id());
 	currentData->setValue(JOYSTICK, joystick->get_active_id());
-	// Single-controller hardware keeps no interface, see RestrictorMap::toXML().
+	// Single-controller hardware ignores the interface.
 	if (Defaults::isMulti(comboBoxRestrictors->get_active_id()))
 		currentData->setValue(RESTRICTOR_INTERFACE, interface->get_active_id());
 }
@@ -104,11 +107,10 @@ void DialogRestrictorMap::retrieveData() noexcept {
 	const string name(comboBoxRestrictors->get_active_id());
 	if (not Defaults::isMulti(name))
 		return;
-	if (currentData->isSet(RESTRICTOR_INTERFACE)) {
-		interface->set_active_id(currentData->getValue(RESTRICTOR_INTERFACE));
+	const string& stored {currentData->getValue(RESTRICTOR_INTERFACE)};
+	if (not stored.empty() and interface->set_active_id(stored))
 		return;
-	}
-	// Missing interface: the player number is the usual wiring, otherwise the first free one.
+	// Missing or invalid interface: the player number is the usual wiring, otherwise the first free one.
 	const uint8_t interfaces {Defaults::restrictorsInfo.at(name).interfaces};
 	const string& playerId {currentData->getValue(PLAYER)};
 	if (Defaults::isBetween(playerId, 1, interfaces) and not isInterfaceUsed(playerId))

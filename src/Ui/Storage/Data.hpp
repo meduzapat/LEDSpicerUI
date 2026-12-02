@@ -178,12 +178,6 @@ protected:
 	}
 
 	/**
-	 * Adds attributes that are written to XML but not kept in the data.
-	 * @param attributes the filtered fields about to be written.
-	 */
-	virtual void addXmlAttributes(Values&) const noexcept {}
-
-	/**
 	 * @return Content between opening and closing tag.
 	 */
 	virtual string xmlBody() const noexcept { return ""; }

@@ -44,10 +44,6 @@ public:
 
 	CollectionHandler* getCollectionHandler() const noexcept override { return CollectionHandler::getInstance(COLLECTION_RESTRICTOR_MAPS); }
 
-protected:
-
-	void addXmlAttributes(Values& attributes) const noexcept override;
-
 };
 
 } // namespace

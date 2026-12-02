@@ -35,9 +35,3 @@ string RestrictorMap::createPrettyName() const noexcept {
 string RestrictorMap::createUniqueId() const noexcept {
 	return Defaults::createCommonUniqueId({getValue(PLAYER), getValue(JOYSTICK)});
 }
-
-void RestrictorMap::addXmlAttributes(Values& attributes) const noexcept {
-	// Single-controller hardware keeps no interface; the daemon requires it, and the only one is 1.
-	if (not attributes.isSet(RESTRICTOR_INTERFACE))
-		attributes.setValue(RESTRICTOR_INTERFACE, "1");
-}
