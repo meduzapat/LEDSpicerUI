@@ -134,6 +134,11 @@ TEST(RestrictorMapTest, TestFunctionality) {
 
 	// createPrettyName basic, then with interface.
 	EXPECT_EQ("Player 1 Joystick 1", r.createPrettyName());
+
+	// toXML without interface emits id 1.
+	r.unSet(RESTRICTOR_INTERFACE);
+	EXPECT_NE(string::npos, r.toXML().find("\tid=\"1\"\n"));
+	EXPECT_FALSE(r.isSet(RESTRICTOR_INTERFACE));
 	r.setValue(RESTRICTOR_INTERFACE, "3");
 	EXPECT_NE(string::npos, r.createPrettyName().find("interface 3"));
 

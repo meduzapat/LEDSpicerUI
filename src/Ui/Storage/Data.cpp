@@ -74,6 +74,7 @@ string Data::toXML() const noexcept {
 	for (const auto& [k, v] : values)
 		if (shouldSerialize(k, v))
 			filtered.setValue(k, v);
+	addXmlAttributes(filtered);
 	const string body {xmlBody()};
 	string r {createOpeningXML(string(getXmlTag()), filtered, body.empty())};
 	if (not body.empty())

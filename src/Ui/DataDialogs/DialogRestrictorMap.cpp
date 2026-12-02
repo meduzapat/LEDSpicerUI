@@ -93,11 +93,9 @@ void DialogRestrictorMap::storeData() noexcept {
 
 	currentData->setValue(PLAYER,   player->get_active_id());
 	currentData->setValue(JOYSTICK, joystick->get_active_id());
-	// The daemon requires the interface; single-controller hardware only has interface 1.
-	currentData->setValue(
-		RESTRICTOR_INTERFACE,
-		Defaults::isMulti(comboBoxRestrictors->get_active_id()) ? interface->get_active_id() : "1"
-	);
+	// Single-controller hardware keeps no interface, see RestrictorMap::toXML().
+	if (Defaults::isMulti(comboBoxRestrictors->get_active_id()))
+		currentData->setValue(RESTRICTOR_INTERFACE, interface->get_active_id());
 }
 
 void DialogRestrictorMap::retrieveData() noexcept {
